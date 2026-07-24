@@ -1,0 +1,660 @@
+{
+  "profile": "same_host_ts_rust_ab_suite_v2",
+  "status": "measured_draft_not_admissible",
+  "generatedAt": "2026-07-24T14:01:43.189Z",
+  "candidateSha": "98d73adc8a7d1661f690ed197ff059b8b3b9a9cc",
+  "historicalBaseline": "@sylphx/pdf-reader-mcp@3.0.14",
+  "warmIterations": 9,
+  "rustFromRegistry": false,
+  "fixtureCount": 8,
+  "requiredFixtureCount": 8,
+  "requiredFixturePassCount": 5,
+  "aggregate": {
+    "minPersistentWarmMedianSpeedup": 0.7884753427433778,
+    "medianPersistentWarmMedianSpeedup": 1.9901558624824036,
+    "requiredClasses": [
+      "small_text",
+      "structured",
+      "table_heavy",
+      "geometry_edge",
+      "metadata_structured",
+      "text_segmentation",
+      "behavior_baseline",
+      "hostile_table_bound"
+    ],
+    "passedClasses": [
+      "small_text",
+      "structured",
+      "geometry_edge",
+      "metadata_structured",
+      "text_segmentation"
+    ]
+  },
+  "results": [
+    {
+      "class": "small_text",
+      "task": "read_pdf_full_text",
+      "required": true,
+      "fixture": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/test/fixtures/sample.pdf",
+      "exitCode": 0,
+      "status": "fixture_pass",
+      "modeStatuses": {
+        "startup_inclusive": "fixture_pass",
+        "persistent_warm": "fixture_pass"
+      },
+      "persistentWarm": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 11.45017900000039,
+          "p95Ms": 16.33564800000022,
+          "meanMs": 11.9789177777778,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 6.470248000000083,
+          "p95Ms": 15.175846000000092,
+          "meanMs": 8.870517666666679,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 1.7696661704466725,
+        "warmP95RustOverTs": 0.9290017757483443,
+        "blockers": []
+      },
+      "startupInclusive": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 298.579803,
+          "p95Ms": 319.6824409999999,
+          "meanMs": 299.9552734444444,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 13.527228999999807,
+          "p95Ms": 26.73404699999992,
+          "meanMs": 14.741812444444337,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 22.072503023346783,
+        "warmP95RustOverTs": 0.08362688584450569,
+        "blockers": []
+      },
+      "semantic": {
+        "comparable": true,
+        "exactPersistentWarmDigestAgreement": false,
+        "note": "Capability-first gate: successful task outcome required. Exact digest agreement is reported but not always mandatory across engines."
+      },
+      "rawDir": "verification/perf/raw/2026-07-24T14-01-13-189Z-b6ab89",
+      "runId": "2026-07-24T14-01-13-189Z-b6ab89",
+      "blockers": [],
+      "candidateSha": "98d73adc8a7d1661f690ed197ff059b8b3b9a9cc",
+      "binaries": {
+        "rustBinary": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/target/release/pdf-reader-mcp-server",
+        "rustSha256": "1aa24132a9f9bbc4a8dd251444efdbf53a012f5eee06a2ce2c278007284ba722",
+        "rustSizeBytes": 25478024,
+        "typescriptEntry": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/benchmark-artifacts/same-host-ab/per-fixture/ts-lkg-install/node_modules/@sylphx/pdf-reader-mcp/dist/index.js",
+        "typescriptPackageVersion": "3.0.14",
+        "rustFromRegistry": false
+      },
+      "host": {
+        "platform": "linux",
+        "release": "6.18.18-talos",
+        "arch": "x64",
+        "node": "v24.3.0",
+        "cpuModel": "AMD EPYC 9454 48-Core Processor",
+        "cpuCount": 96,
+        "totalMemBytes": 269914714112
+      }
+    },
+    {
+      "class": "structured",
+      "task": "read_pdf_structure",
+      "required": true,
+      "fixture": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/test/fixtures/differential/v3014-structure-v1.pdf",
+      "exitCode": 0,
+      "status": "fixture_pass",
+      "modeStatuses": {
+        "startup_inclusive": "fixture_pass",
+        "persistent_warm": "fixture_pass"
+      },
+      "persistentWarm": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 5.311880000000201,
+          "p95Ms": 8.462050999999974,
+          "meanMs": 5.380605444444478,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 1.4524710000000596,
+          "p95Ms": 2.0131329999999252,
+          "meanMs": 1.4933095555555964,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 3.6571332577380087,
+        "warmP95RustOverTs": 0.2379013078507718,
+        "blockers": []
+      },
+      "startupInclusive": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 279.99947399999996,
+          "p95Ms": 293.679572,
+          "meanMs": 282.05628522222224,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 10.45554500000003,
+          "p95Ms": 14.134802000000036,
+          "meanMs": 10.683381777777742,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 26.779997981932,
+        "warmP95RustOverTs": 0.04813001430007544,
+        "blockers": []
+      },
+      "semantic": {
+        "comparable": true,
+        "exactPersistentWarmDigestAgreement": false,
+        "note": "Capability-first gate: successful task outcome required. Exact digest agreement is reported but not always mandatory across engines."
+      },
+      "rawDir": "verification/perf/raw/2026-07-24T14-01-16-972Z-30144e",
+      "runId": "2026-07-24T14-01-16-972Z-30144e",
+      "blockers": [],
+      "candidateSha": "98d73adc8a7d1661f690ed197ff059b8b3b9a9cc",
+      "binaries": {
+        "rustBinary": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/target/release/pdf-reader-mcp-server",
+        "rustSha256": "1aa24132a9f9bbc4a8dd251444efdbf53a012f5eee06a2ce2c278007284ba722",
+        "rustSizeBytes": 25478024,
+        "typescriptEntry": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/benchmark-artifacts/same-host-ab/per-fixture/ts-lkg-install/node_modules/@sylphx/pdf-reader-mcp/dist/index.js",
+        "typescriptPackageVersion": "3.0.14",
+        "rustFromRegistry": false
+      },
+      "host": {
+        "platform": "linux",
+        "release": "6.18.18-talos",
+        "arch": "x64",
+        "node": "v24.3.0",
+        "cpuModel": "AMD EPYC 9454 48-Core Processor",
+        "cpuCount": 96,
+        "totalMemBytes": 269914714112
+      }
+    },
+    {
+      "class": "table_heavy",
+      "task": "read_pdf_tables",
+      "required": true,
+      "fixture": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/test/fixtures/differential/v3014-selectable-table-v1.pdf",
+      "exitCode": 0,
+      "status": "measured_draft_not_admissible",
+      "modeStatuses": {
+        "startup_inclusive": "fixture_pass",
+        "persistent_warm": "measured_draft_not_admissible"
+      },
+      "persistentWarm": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 10.600912999999764,
+          "p95Ms": 15.286651999999776,
+          "meanMs": 11.173406555555378,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 13.444825000000037,
+          "p95Ms": 17.067606999999953,
+          "meanMs": 13.900761222222222,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 0.7884753427433778,
+        "warmP95RustOverTs": 1.1165039277403712,
+        "blockers": [
+          "persistent_warm: speedup 0.7884753427433778 < 1.5"
+        ]
+      },
+      "startupInclusive": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 289.32356900000013,
+          "p95Ms": 296.00515499999983,
+          "meanMs": 289.4186621111111,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 19.32094200000006,
+          "p95Ms": 25.990019000000075,
+          "meanMs": 20.48663622222221,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 14.974609881857688,
+        "warmP95RustOverTs": 0.08780258911369328,
+        "blockers": []
+      },
+      "semantic": {
+        "comparable": true,
+        "exactPersistentWarmDigestAgreement": false,
+        "note": "Capability-first gate: successful task outcome required. Exact digest agreement is reported but not always mandatory across engines."
+      },
+      "rawDir": "verification/perf/raw/2026-07-24T14-01-20-378Z-da607a",
+      "runId": "2026-07-24T14-01-20-378Z-da607a",
+      "blockers": [
+        "persistent_warm: speedup 0.7884753427433778 < 1.5"
+      ],
+      "candidateSha": "98d73adc8a7d1661f690ed197ff059b8b3b9a9cc",
+      "binaries": {
+        "rustBinary": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/target/release/pdf-reader-mcp-server",
+        "rustSha256": "1aa24132a9f9bbc4a8dd251444efdbf53a012f5eee06a2ce2c278007284ba722",
+        "rustSizeBytes": 25478024,
+        "typescriptEntry": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/benchmark-artifacts/same-host-ab/per-fixture/ts-lkg-install/node_modules/@sylphx/pdf-reader-mcp/dist/index.js",
+        "typescriptPackageVersion": "3.0.14",
+        "rustFromRegistry": false
+      },
+      "host": {
+        "platform": "linux",
+        "release": "6.18.18-talos",
+        "arch": "x64",
+        "node": "v24.3.0",
+        "cpuModel": "AMD EPYC 9454 48-Core Processor",
+        "cpuCount": 96,
+        "totalMemBytes": 269914714112
+      }
+    },
+    {
+      "class": "geometry_edge",
+      "task": "read_pdf_geometry",
+      "required": true,
+      "fixture": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/test/fixtures/differential/v3014-page-geometry-inverted-mediabox-v1.pdf",
+      "exitCode": 0,
+      "status": "fixture_pass",
+      "modeStatuses": {
+        "startup_inclusive": "fixture_pass",
+        "persistent_warm": "fixture_pass"
+      },
+      "persistentWarm": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 6.572032000000036,
+          "p95Ms": 10.704289000000244,
+          "meanMs": 7.114130666666723,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 3.302270000000135,
+          "p95Ms": 5.539099999999962,
+          "meanMs": 3.4470511111111994,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 1.9901558624824036,
+        "warmP95RustOverTs": 0.5174654757546098,
+        "blockers": []
+      },
+      "startupInclusive": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 284.430881,
+          "p95Ms": 295.0547080000001,
+          "meanMs": 284.265947,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 9.27879699999994,
+          "p95Ms": 11.166362999999933,
+          "meanMs": 9.417883111111077,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 30.653853188080504,
+        "warmP95RustOverTs": 0.037845059567732535,
+        "blockers": []
+      },
+      "semantic": {
+        "comparable": true,
+        "exactPersistentWarmDigestAgreement": false,
+        "note": "Capability-first gate: successful task outcome required. Exact digest agreement is reported but not always mandatory across engines."
+      },
+      "rawDir": "verification/perf/raw/2026-07-24T14-01-24-136Z-aa581d",
+      "runId": "2026-07-24T14-01-24-136Z-aa581d",
+      "blockers": [],
+      "candidateSha": "98d73adc8a7d1661f690ed197ff059b8b3b9a9cc",
+      "binaries": {
+        "rustBinary": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/target/release/pdf-reader-mcp-server",
+        "rustSha256": "1aa24132a9f9bbc4a8dd251444efdbf53a012f5eee06a2ce2c278007284ba722",
+        "rustSizeBytes": 25478024,
+        "typescriptEntry": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/benchmark-artifacts/same-host-ab/per-fixture/ts-lkg-install/node_modules/@sylphx/pdf-reader-mcp/dist/index.js",
+        "typescriptPackageVersion": "3.0.14",
+        "rustFromRegistry": false
+      },
+      "host": {
+        "platform": "linux",
+        "release": "6.18.18-talos",
+        "arch": "x64",
+        "node": "v24.3.0",
+        "cpuModel": "AMD EPYC 9454 48-Core Processor",
+        "cpuCount": 96,
+        "totalMemBytes": 269914714112
+      }
+    },
+    {
+      "class": "metadata_structured",
+      "task": "read_pdf_full_text",
+      "required": true,
+      "fixture": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/test/fixtures/differential/v3014-info-collection-present-v1.pdf",
+      "exitCode": 0,
+      "status": "fixture_pass",
+      "modeStatuses": {
+        "startup_inclusive": "fixture_pass",
+        "persistent_warm": "fixture_pass"
+      },
+      "persistentWarm": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 5.032478999999967,
+          "p95Ms": 8.086816999999883,
+          "meanMs": 5.37006077777773,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 0.5136410000000069,
+          "p95Ms": 1.4359770000000935,
+          "meanMs": 0.6867281111111273,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 9.797658286624118,
+        "warmP95RustOverTs": 0.17757011194888103,
+        "blockers": []
+      },
+      "startupInclusive": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 277.7566049999996,
+          "p95Ms": 289.3900289999997,
+          "meanMs": 278.92642011111104,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 6.4710810000000265,
+          "p95Ms": 8.079585999999836,
+          "meanMs": 6.413860999999997,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 42.92275201005805,
+        "warmP95RustOverTs": 0.027919365528657675,
+        "blockers": []
+      },
+      "semantic": {
+        "comparable": true,
+        "exactPersistentWarmDigestAgreement": false,
+        "note": "Capability-first gate: successful task outcome required. Exact digest agreement is reported but not always mandatory across engines."
+      },
+      "rawDir": "verification/perf/raw/2026-07-24T14-01-27-561Z-dc167d",
+      "runId": "2026-07-24T14-01-27-561Z-dc167d",
+      "blockers": [],
+      "candidateSha": "98d73adc8a7d1661f690ed197ff059b8b3b9a9cc",
+      "binaries": {
+        "rustBinary": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/target/release/pdf-reader-mcp-server",
+        "rustSha256": "1aa24132a9f9bbc4a8dd251444efdbf53a012f5eee06a2ce2c278007284ba722",
+        "rustSizeBytes": 25478024,
+        "typescriptEntry": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/benchmark-artifacts/same-host-ab/per-fixture/ts-lkg-install/node_modules/@sylphx/pdf-reader-mcp/dist/index.js",
+        "typescriptPackageVersion": "3.0.14",
+        "rustFromRegistry": false
+      },
+      "host": {
+        "platform": "linux",
+        "release": "6.18.18-talos",
+        "arch": "x64",
+        "node": "v24.3.0",
+        "cpuModel": "AMD EPYC 9454 48-Core Processor",
+        "cpuCount": 96,
+        "totalMemBytes": 269914714112
+      }
+    },
+    {
+      "class": "text_segmentation",
+      "task": "read_pdf_full_text",
+      "required": true,
+      "fixture": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/test/fixtures/differential/v3014-selectable-text-segmentation-v1.pdf",
+      "exitCode": 0,
+      "status": "fixture_pass",
+      "modeStatuses": {
+        "startup_inclusive": "fixture_pass",
+        "persistent_warm": "fixture_pass"
+      },
+      "persistentWarm": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 3.890444000000116,
+          "p95Ms": 8.501530000000002,
+          "meanMs": 4.613551222222264,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 1.7067630000001373,
+          "p95Ms": 1.991200999999819,
+          "meanMs": 1.730052888888824,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 2.27942836820332,
+        "warmP95RustOverTs": 0.23421678215566122,
+        "blockers": []
+      },
+      "startupInclusive": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 268.99185999999986,
+          "p95Ms": 283.66937699999994,
+          "meanMs": 272.1440177777778,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 8.743202999999994,
+          "p95Ms": 10.202344999999696,
+          "meanMs": 8.558228777777767,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 30.76582575058592,
+        "warmP95RustOverTs": 0.03596561993365854,
+        "blockers": []
+      },
+      "semantic": {
+        "comparable": true,
+        "exactPersistentWarmDigestAgreement": false,
+        "note": "Capability-first gate: successful task outcome required. Exact digest agreement is reported but not always mandatory across engines."
+      },
+      "rawDir": "verification/perf/raw/2026-07-24T14-01-30-862Z-74c02e",
+      "runId": "2026-07-24T14-01-30-862Z-74c02e",
+      "blockers": [],
+      "candidateSha": "98d73adc8a7d1661f690ed197ff059b8b3b9a9cc",
+      "binaries": {
+        "rustBinary": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/target/release/pdf-reader-mcp-server",
+        "rustSha256": "1aa24132a9f9bbc4a8dd251444efdbf53a012f5eee06a2ce2c278007284ba722",
+        "rustSizeBytes": 25478024,
+        "typescriptEntry": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/benchmark-artifacts/same-host-ab/per-fixture/ts-lkg-install/node_modules/@sylphx/pdf-reader-mcp/dist/index.js",
+        "typescriptPackageVersion": "3.0.14",
+        "rustFromRegistry": false
+      },
+      "host": {
+        "platform": "linux",
+        "release": "6.18.18-talos",
+        "arch": "x64",
+        "node": "v24.3.0",
+        "cpuModel": "AMD EPYC 9454 48-Core Processor",
+        "cpuCount": 96,
+        "totalMemBytes": 269914714112
+      }
+    },
+    {
+      "class": "behavior_baseline",
+      "task": "read_pdf_full_text",
+      "required": true,
+      "fixture": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/test/fixtures/differential/v3014-behavior-v1.pdf",
+      "exitCode": 0,
+      "status": "measured_draft_not_admissible",
+      "modeStatuses": {
+        "startup_inclusive": "fixture_pass",
+        "persistent_warm": "measured_draft_not_admissible"
+      },
+      "persistentWarm": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 8.023833000000195,
+          "p95Ms": 10.477708000000348,
+          "meanMs": 7.914874333333399,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 6.540473999999904,
+          "p95Ms": 7.976631999999881,
+          "meanMs": 6.75587322222216,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 1.2267968651813788,
+        "warmP95RustOverTs": 0.7612955047038548,
+        "blockers": [
+          "persistent_warm: speedup 1.2267968651813788 < 1.5"
+        ]
+      },
+      "startupInclusive": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 281.6826530000001,
+          "p95Ms": 290.03375600000004,
+          "meanMs": 282.4441721111112,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 12.970262999999932,
+          "p95Ms": 28.04119999999989,
+          "meanMs": 15.631240666666574,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 21.717574500995205,
+        "warmP95RustOverTs": 0.0966825392558785,
+        "blockers": []
+      },
+      "semantic": {
+        "comparable": true,
+        "exactPersistentWarmDigestAgreement": false,
+        "note": "Capability-first gate: successful task outcome required. Exact digest agreement is reported but not always mandatory across engines."
+      },
+      "rawDir": "verification/perf/raw/2026-07-24T14-01-34-107Z-cd7446",
+      "runId": "2026-07-24T14-01-34-107Z-cd7446",
+      "blockers": [
+        "persistent_warm: speedup 1.2267968651813788 < 1.5"
+      ],
+      "candidateSha": "98d73adc8a7d1661f690ed197ff059b8b3b9a9cc",
+      "binaries": {
+        "rustBinary": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/target/release/pdf-reader-mcp-server",
+        "rustSha256": "1aa24132a9f9bbc4a8dd251444efdbf53a012f5eee06a2ce2c278007284ba722",
+        "rustSizeBytes": 25478024,
+        "typescriptEntry": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/benchmark-artifacts/same-host-ab/per-fixture/ts-lkg-install/node_modules/@sylphx/pdf-reader-mcp/dist/index.js",
+        "typescriptPackageVersion": "3.0.14",
+        "rustFromRegistry": false
+      },
+      "host": {
+        "platform": "linux",
+        "release": "6.18.18-talos",
+        "arch": "x64",
+        "node": "v24.3.0",
+        "cpuModel": "AMD EPYC 9454 48-Core Processor",
+        "cpuCount": 96,
+        "totalMemBytes": 269914714112
+      }
+    },
+    {
+      "class": "hostile_table_bound",
+      "task": "read_pdf_tables",
+      "required": true,
+      "fixture": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/test/fixtures/differential/v3014-selectable-table-hostile-4097-v1.pdf",
+      "exitCode": 0,
+      "status": "measured_draft_not_admissible",
+      "modeStatuses": {
+        "startup_inclusive": "fixture_pass",
+        "persistent_warm": "measured_draft_not_admissible"
+      },
+      "persistentWarm": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 41.17771299999913,
+          "p95Ms": 68.010448,
+          "meanMs": 44.77286499999971,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 51.7388660000006,
+          "p95Ms": 73.80918800000018,
+          "meanMs": 51.99148688888878,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 0.7958758315267028,
+        "warmP95RustOverTs": 1.0852624879048023,
+        "blockers": [
+          "persistent_warm: speedup 0.7958758315267028 < 1.5"
+        ]
+      },
+      "startupInclusive": {
+        "typescriptWarm": {
+          "n": 9,
+          "medianMs": 353.5886209999999,
+          "p95Ms": 376.59559999999965,
+          "meanMs": 355.91902211111096,
+          "semanticPassRate": 1
+        },
+        "rustWarm": {
+          "n": 9,
+          "medianMs": 54.949329000000034,
+          "p95Ms": 64.006103,
+          "meanMs": 57.17977133333332,
+          "semanticPassRate": 1
+        },
+        "warmMedianSpeedupTsOverRust": 6.4348123523036955,
+        "warmP95RustOverTs": 0.16995977382635394,
+        "blockers": []
+      },
+      "semantic": {
+        "comparable": true,
+        "exactPersistentWarmDigestAgreement": false,
+        "note": "Capability-first gate: successful task outcome required. Exact digest agreement is reported but not always mandatory across engines."
+      },
+      "rawDir": "verification/perf/raw/2026-07-24T14-01-37-646Z-74dd51",
+      "runId": "2026-07-24T14-01-37-646Z-74dd51",
+      "blockers": [
+        "persistent_warm: speedup 0.7958758315267028 < 1.5"
+      ],
+      "candidateSha": "98d73adc8a7d1661f690ed197ff059b8b3b9a9cc",
+      "binaries": {
+        "rustBinary": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/target/release/pdf-reader-mcp-server",
+        "rustSha256": "1aa24132a9f9bbc4a8dd251444efdbf53a012f5eee06a2ce2c278007284ba722",
+        "rustSizeBytes": 25478024,
+        "typescriptEntry": "/home/codex/src/github.com/SylphxAI/pdf-reader-mcp/benchmark-artifacts/same-host-ab/per-fixture/ts-lkg-install/node_modules/@sylphx/pdf-reader-mcp/dist/index.js",
+        "typescriptPackageVersion": "3.0.14",
+        "rustFromRegistry": false
+      },
+      "host": {
+        "platform": "linux",
+        "release": "6.18.18-talos",
+        "arch": "x64",
+        "node": "v24.3.0",
+        "cpuModel": "AMD EPYC 9454 48-Core Processor",
+        "cpuCount": 96,
+        "totalMemBytes": 269914714112
+      }
+    }
+  ],
+  "blockers": [
+    "required persistent_warm fixture_pass 5/8",
+    "min persistent_warm speedup 0.7884753427433778 < 1.5"
+  ],
+  "claimPolicy": "Suite admissible_pass requires persistent_warm fixture_pass on all required classes. startup_inclusive numbers are diagnostic only and must be labeled spawn+initialize+task. Marketing still needs independent performanceClaimsAuthorized=true."
+}
