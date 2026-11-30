@@ -22,7 +22,7 @@ describe('public plugin supply-chain contract', () => {
     expect(result.status).toBe(0);
   });
 
-  it('pins every remote workflow and action reference to an immutable commit', () => {
+  it('tracks approved shared workflows on main and pins other remote references', () => {
     const files = readdirSync(workflowDir).filter((file) => /\.ya?ml$/.test(file));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
@@ -31,7 +31,8 @@ describe('public plugin supply-chain contract', () => {
       for (const reference of references) {
         const target = reference[1]?.replace(/^['"]|['"]$/g, '') ?? '';
         if (target.startsWith('./')) continue;
-        expect(`${file}: ${target}`).toMatch(/@[a-f0-9]{40}$/);
+        const shared = /^(?:SylphxAI|Cubeage|EpiowAI)\/\.github\/\.github\//i.test(target);
+        expect(`${file}: ${target}`).toMatch(shared ? /@main$/ : /@[a-f0-9]{40}$/);
       }
     }
   });

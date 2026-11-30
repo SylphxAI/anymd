@@ -88,7 +88,7 @@ jobs:
       - name: Fetch the pinned sample
         run: python3 bench-asr/fetch_data.py "${{ matrix.dataset }}" "$RUNNER_TEMP/data" --utts "${{ needs.plan.outputs.utts }}"
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: data-${{ matrix.dataset }}
@@ -146,7 +146,7 @@ jobs:
           ls -la "$RUNNER_TEMP/tool"
           tar -C "$RUNNER_TEMP/tool" -czf "$RUNNER_TEMP/tool.tgz" .
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: tool-${{ matrix.tool }}-${{ matrix.osk }}
@@ -176,7 +176,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: get
           name: data-${{ matrix.dataset }}
@@ -184,7 +184,7 @@ jobs:
 
       - name: Built tool
         if: startsWith(matrix.tool, 'build:')
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+        uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: get
           name: tool-${{ matrix.tool_key }}-${{ matrix.osk }}
@@ -230,7 +230,7 @@ jobs:
             echo 'present=true' >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         if: always() && !cancelled() && steps.evidence.outputs.present == 'true'
         with:
           mode: put
@@ -298,7 +298,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/probe-out"
           echo "{\"crate\": \"${{ matrix.crate }}\", \"target\": \"${{ matrix.target }}\", \"bytes\": $bytes}" > "$RUNNER_TEMP/probe-out/probe.json"
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: probe-${{ matrix.crate }}-${{ matrix.target }}
@@ -383,7 +383,7 @@ jobs:
           cat report.md >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: asr-report
