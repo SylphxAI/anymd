@@ -54,7 +54,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: python3 bench/omnidocbench/test_harness.py
       - run: cargo build --release -p anymd
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: anymd-binary
@@ -77,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: get
           name: anymd-binary
@@ -105,7 +105,7 @@ jobs:
           python3 bench/omnidocbench/harness.py predict --shard "${{ matrix.shard }}" \
             --limit "$LIMIT" --workers 1 --timeout 620 --out "pred/${{ strategy.job-index }}"
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         if: always() && !cancelled() && hashFiles('pred/**') != ''
         with:
           mode: put
@@ -258,7 +258,7 @@ jobs:
             echo 'present=true' >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         if: always() && !cancelled() && steps.evidence.outputs.present == 'true'
         with:
           mode: put

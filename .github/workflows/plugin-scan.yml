@@ -36,7 +36,7 @@ jobs:
           pr_comment: off
       - name: Preserve rule-level findings
         if: always() && !cancelled() && hashFiles('plugin-scan-report.json') != ''
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+        uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: plugin-source-scan

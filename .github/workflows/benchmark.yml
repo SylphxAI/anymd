@@ -59,14 +59,14 @@ jobs:
       - name: Build anymd
         run: cargo build --release -p anymd
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: corpus
           path: corpus/
           retention-days: 3
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: anymd-binary
@@ -102,14 +102,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: steps.selected.outputs.run == 'true'
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         if: steps.selected.outputs.run == 'true'
         with:
           mode: get
           name: corpus
           path: corpus
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         if: steps.selected.outputs.run == 'true'
         with:
           mode: get
@@ -162,7 +162,7 @@ jobs:
           python bench/run.py --tool "$TOOL" --shard "$SHARD" --corpus corpus \
             --out "out/$name.json" --save-outputs "out/outputs/$TOOL"
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         if: always() && !cancelled() && steps.selected.outputs.run == 'true' && hashFiles('out/**') != ''
         with:
           mode: put
@@ -226,7 +226,7 @@ jobs:
           cp -a bench/results "$out/bench/"
           if [ -d parts/outputs ]; then cp -a parts/outputs "$out/parts/"; fi
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: agentdocbench-results
