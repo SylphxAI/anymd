@@ -238,7 +238,7 @@ jobs:
           chmod +x out/anymd-ocr-vlm-*
           ./out/anymd-ocr-vlm-${{ matrix.key }}${{ matrix.exe }} version | grep -Fx "anymd-ocr-vlm $V"
 
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: companion-${{ matrix.key }}
@@ -454,7 +454,7 @@ jobs:
 
       - name: Upload the manifest
         if: steps.rendered.outputs.rendered == 'true'
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+        uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: winget-manifest
@@ -483,7 +483,7 @@ jobs:
             packages/anymd/package.json
 
       - name: Download the manifest
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+        uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: get
           name: winget-manifest
@@ -545,7 +545,7 @@ jobs:
 
       - name: Upload the wheels
         if: steps.build.outputs.built == 'true'
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+        uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: wheels
@@ -575,7 +575,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Download the wheels
-        uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+        uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: get
           name: wheels

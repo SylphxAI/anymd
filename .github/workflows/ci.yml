@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: SylphxAI/.github/.github/actions/main-red-gate@3778944553b3f1d2a017832d343c2f844a226725 # main
+      - uses: SylphxAI/.github/.github/actions/main-red-gate@main # main
         with:
           mode: observe
 
@@ -45,7 +45,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check added lines for plain language
-        uses: SylphxAI/.github/.github/actions/plain-language@3778944553b3f1d2a017832d343c2f844a226725 # main
+        uses: SylphxAI/.github/.github/actions/plain-language@main # main
 
   identifiers:
     name: Identifiers
@@ -60,7 +60,7 @@ jobs:
           fetch-depth: 0
 
       - name: Non-v7 ids on added lines (owner standards/identifiers.md)
-        uses: SylphxAI/.github/.github/actions/identifiers@3778944553b3f1d2a017832d343c2f844a226725 # main
+        uses: SylphxAI/.github/.github/actions/identifiers@main # main
 
   chat-senders:
     name: Chat senders
@@ -75,7 +75,7 @@ jobs:
           fetch-depth: 0
 
       - name: Added lines send chat through Notify
-        uses: SylphxAI/.github/.github/actions/chat-senders@3778944553b3f1d2a017832d343c2f844a226725 # main
+        uses: SylphxAI/.github/.github/actions/chat-senders@main # main
         with:
           mode: fail
 
@@ -145,12 +145,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Validate GitHub Actions workflows
-        uses: SylphxAI/.github/.github/actions/workflow-lint@d123f464e4e76ec1fcb960e9a3d158dadbf2fdf0 # main
+        uses: SylphxAI/.github/.github/actions/workflow-lint@main # main
         with:
           contract-mode: enforce
 
       - name: Brand home matches its masters
-        uses: SylphxAI/.github/.github/actions/brand@3778944553b3f1d2a017832d343c2f844a226725 # main
+        uses: SylphxAI/.github/.github/actions/brand@main # main
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
@@ -252,9 +252,7 @@ jobs:
         with:
           fetch-depth: 0 # full history for the new-commit range
       - name: Secret scan (ADR-6 security:secrets)
-        uses: SylphxAI/.github/.github/actions/secret-scan@3778944553b3f1d2a017832d343c2f844a226725 # main
-        with:
-          config-path: .gitleaks.toml
+        uses: SylphxAI/.github/.github/actions/secret-scan@main # main
 
   plugin-scan:
     needs: changes
@@ -331,7 +329,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
-      - uses: SylphxAI/.github/.github/actions/stack-conformance@badfd7af0ea30267ccd709c68df81e5b1e66d5bd # main
+      - uses: SylphxAI/.github/.github/actions/stack-conformance@main # main
         with:
           auth-surface: full
           base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
@@ -343,7 +341,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: SylphxAI/.github/.github/actions/needs-pass@3778944553b3f1d2a017832d343c2f844a226725 # main
+      - uses: SylphxAI/.github/.github/actions/needs-pass@main # main
         with:
           needs: ${{ toJSON(needs) }}
           required: changes,stack

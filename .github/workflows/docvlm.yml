@@ -32,7 +32,7 @@ jobs:
           pip install pillow==13.0.0 numpy==2.5.5
           python3 crates/anymd-ocr-vlm/bench/test_measure.py
           python3 crates/anymd-ocr-vlm/bench/make_pages.py pages
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: docvlm-pages
@@ -122,7 +122,7 @@ jobs:
             echo 'Expected the FP16 hardware guard to reject the old CPU'; exit 1
           fi
           grep -q 'FP16-capable' hardware-error.txt
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: put
           name: anymd-docvlm-${{ matrix.target }}
@@ -132,7 +132,7 @@ jobs:
         if: runner.os != 'Windows'
         with:
           python-version: '3.12'
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: get
           name: docvlm-pages
@@ -154,7 +154,7 @@ jobs:
             ANYMD_OCR_QUANTIZATION="$mode" python crates/anymd-ocr-vlm/bench/measure.py --binary "$binary" --pages pages --out "measurements/measure-$mode.json" || failed=1
           done
           exit "$failed"
-      - uses: SylphxAI/.github/.github/actions/run-store@724d4c9c87e736ced2068bc22eb57385adabd14d # main
+      - uses: SylphxAI/.github/.github/actions/run-store@main # main
         if: always() && !cancelled() && hashFiles('measurements/measure-*.json') != ''
         with:
           mode: put
