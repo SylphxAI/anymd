@@ -381,11 +381,9 @@ jobs:
           V: ${{ steps.rel.outputs.version }}
         run: |
           set -euo pipefail
-          cargo install cargo-cyclonedx --locked --version 0.5.10
-          cd crates/anymd
-          cargo cyclonedx --format json --override-filename "anymd-$V.cdx"
-          test -s "anymd-$V.cdx.json"
-          mv "anymd-$V.cdx.json" "$GITHUB_WORKSPACE/assets/"
+          cargo install sbom-attest --locked --version 0.4.9
+          sbom-attest generate --locked --package anymd --cdx "assets/anymd-$V.cdx.json"
+          test -s "assets/anymd-$V.cdx.json"
 
       - name: Write SHA256SUMS
         if: steps.rel.outputs.todo == 'true'
