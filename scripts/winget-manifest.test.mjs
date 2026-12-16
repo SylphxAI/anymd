@@ -113,6 +113,7 @@ test("CLI writes the three manifest files", () => {
   assert.match(installer, /RelativeFilePath: anymd\.exe/);
   const locale = readFileSync(join(d, "out/Sylphx.anymd.locale.en-US.yaml"), "utf8");
   assert.match(locale, /ShortDescription: "From npm"/);
+  assert.match(locale, /^PrivacyUrl: https:\/\/anymd\.sylphx\.com\/privacy$/m);
   assert.match(locale, /PackageUrl: https:\/\/example\.com/);
   assert.match(readFileSync(join(d, "out/Sylphx.anymd.yaml"), "utf8"), /^ManifestType: version$/m);
 });

@@ -140,6 +140,7 @@ export function localeManifest(input) {
       `Publisher: ${m.publisher}`,
       `PublisherUrl: https://github.com/${owner}`,
       `PublisherSupportUrl: https://github.com/${m.repo}/issues`,
+      "PrivacyUrl: https://anymd.sylphx.com/privacy",
       `PackageName: ${m.name}`,
       `PackageUrl: ${m.homepage}`,
       `License: ${m.license || "MIT"}`,
