@@ -1,7 +1,4 @@
-# Post-merge suite for optimistic merge: everything the merge-queue gate (ci.yml)
-# leaves out runs here on each push to main, and on a pull request marked ready
-# (ci.yml calls this file and scopes the lanes to changed paths). The `verified`
-# job is the marker Release reads.
+# Run the full suite on pushes to main and manual runs. Release reads the verified job.
 # Public repository: GitHub-hosted standard runners only (scripts/check-public-runner-profiles.py).
 name: Verify
 

@@ -38,5 +38,5 @@ hostname = "anymd.sylphx.com"
 service = "web"
 
 [ci]
-merge = "optimistic"
+merge = "direct"
 on_red = "revert"

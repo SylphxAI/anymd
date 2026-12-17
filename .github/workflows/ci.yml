@@ -270,9 +270,9 @@ jobs:
       id-token: write
     uses: ./.github/workflows/navigation.yml
 
-  # Verify selects its lanes on ready PRs and runs all lanes on manual CI.
+  # Manual CI includes Verify. Pushes to main trigger Verify independently.
   suite:
-    if: github.event_name != 'merge_group' && !github.event.pull_request.draft
+    if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/verify.yml
     secrets: inherit
 
@@ -345,4 +345,4 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           required: changes,stack
-          required-unless-merge-group: ${{ github.event.pull_request.draft && ' ' || 'suite' }}
+          required-unless-merge-group: ${{ github.event_name == 'workflow_dispatch' && 'suite' || ' ' }}
