@@ -37,6 +37,8 @@ const adsCommands = async (page: Page) => (await commands(page)).filter(row =>
 test('claims only verified paid live checkout, scopes browser dedup and preserves Money minor units', async ({ page }) => {
   const request = page.request;
   const claim = (data = params(), headers: Record<string, string> = {Origin:fixtureApp}) => request.post(path, {data, headers});
+  expect((await claim()).status()).toBe(403);
+  await page.context().addCookies([{name:'anymd.cookie-settings.v1', value:'all', url:fixtureApp}]);
   expect((await claim()).status()).toBe(401);
   await signIn(page);
   for (const headers of [{}, {Origin:'https://example.invalid'}, {Origin:fixtureApp, 'Sec-GPC':'1'}]) {
@@ -86,7 +88,7 @@ test('the return reports a verified Signal purchase before Ads consent and keeps
   expect((await analyticsClaim).status()).toBe(204);
   const eventId = createHash('sha256').update('anymd:purchase_completed:' + fixtureMoneyParent + '/checkout_sessions/chk-Paid').digest('hex');
   const ingestLog = await page.request.get(fixtureAuth + '/test/checkout-batches?event=' + eventId);
-  expect(await ingestLog.json()).toContainEqual({event_name:'purchase_completed', event_id:eventId, distinct_id:eventId,
+  expect(await ingestLog.json()).toContainEqual({event_name:'purchase', event_id:eventId, distinct_id:eventId,
     numeric_value:29.99, properties:{plan_sku:'anymd_pro', currency:'USD', entry_surface:'pricing'}});
   await expect.poll(() => commands(page)).toContainEqual(['config', ga4, expect.objectContaining({send_page_view:false})]);
   expect(await adsCommands(page)).toEqual([]);
@@ -95,18 +97,13 @@ test('the return reports a verified Signal purchase before Ads consent and keeps
   await page.getByRole('button', {name:'Allow analytics & ads'}).click();
   await expect.poll(() => adsCommands(page)).toEqual([
     ['config', fixtureAdsId, {send_page_view:false}],
-    ['event', 'conversion', {send_to:fixtureAdsId + '/' + fixtureAdsLabel, value:purchase.value, currency:'USD', transaction_id:purchase.transactionId,
-      page_location:fixtureApp + '/pro', page_referrer:'', page_title:'Anymd'}],
   ]);
-  expect(seen).toEqual([
-    {session_id:sid, analytics_consent:true, ads_consent:false},
-    {session_id:sid, analytics_consent:true, ads_consent:true},
-  ]);
+  expect(seen).toEqual([{session_id:sid, analytics_consent:true, ads_consent:false}]);
   await page.reload();
   await page.goto(landing);
   await expect.poll(() => adsCommands(page)).toEqual([['config', fixtureAdsId, {send_page_view:false}]]);
-  expect(seen.filter(row => (row as {ads_consent?: boolean}).ads_consent)).toHaveLength(1);
-  // Simulate a new tab without client dedup state: the existing cookie is authoritative.
+  expect(seen.filter(row => (row as {ads_consent?: boolean}).ads_consent)).toHaveLength(0);
+  // Simulate a new tab without client dedup state: the browser still never uploads.
   const next = await page.context().newPage();
   await next.route('**/cdn-cgi/trace', route => route.fulfill({body:'loc=DE\n'}));
   const claim = next.waitForResponse(url => new URL(url.url()).pathname === path);
@@ -130,7 +127,7 @@ for (const [choice, gpc, region] of [['denied', '', 'DE'], ['analytics_only', ''
     await expect(page).toHaveURL('/pro/thanks');
     await page.getByRole('button', {name:'Cookie settings', exact:true}).click();
     await expect(page.getByRole('button', {name:'Allow analytics & ads'})).toBeEnabled();
-    const gaAllowed = choice === 'analytics_only' || !choice;
+    const gaAllowed = choice === 'analytics_only';
     if (gaAllowed) await expect.poll(() => hits).toEqual(['https://www.googletagmanager.com/gtag/js?id=' + ga4]);
     else expect(hits).toEqual([]);
     expect(await adsCommands(page)).toEqual([]);

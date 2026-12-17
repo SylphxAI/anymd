@@ -8,8 +8,9 @@ import { appOrigin, failure, field, HttpError, json, sameOriginJson } from '@/li
 import { checkoutKey, entitlement, moneyConfig, moneyContext, processorUrl, readTokens } from '@/lib/money';
 import { purchaseConversion } from '@/lib/purchase-conversion';
 import { moneyCall } from '@/lib/money-http';
-import { signalConfig } from '@/lib/signal-config';
-import { reportCheckoutStarted } from '@/lib/signal-server';
+import { bindAtCheckout } from '@/lib/checkout-binding';
+import { liveOpsMetadata } from '@/lib/liveops-metadata';
+import { checkoutAnalyticsAllowed, reportCheckoutStarted } from '@/lib/signal-server';
 
 export async function GET({request, params}: APIEvent) {
   if ((params).action !== 'account') return json({code:'not_found'},404);
@@ -23,7 +24,7 @@ export async function GET({request, params}: APIEvent) {
   } catch (err) { return failure(err); }
 }
 
-export async function POST({request, params}: APIEvent) {
+export async function POST({request, params, locals}: APIEvent) {
   if (params.action === 'purchase-conversion') return purchaseConversion(request);
   try {
     const data = await sameOriginJson(request);
@@ -59,7 +60,7 @@ export async function POST({request, params}: APIEvent) {
       // server door alone may carry merchant-owned hosted waiver policy.
       const result = await moneyCall(ctx.money, 'checkout_sessions', keyForMoney, {
         subject, line_items:[{price:price.key, quantity:1}], currency_code:currency,
-        metadata:{entry_surface:entrySurface},
+        metadata:{entry_surface:entrySurface, ...liveOpsMetadata(locals, checkoutAnalyticsAllowed(request, data.analyticsGranted))},
         success_url:`${origin}/pro/thanks?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url:`${origin}/pricing?${cancel}`,
         consent_collection:{terms_required:true, terms_text:consentText, terms_version:consentVersion},
@@ -70,14 +71,9 @@ export async function POST({request, params}: APIEvent) {
       const url = processorUrl(result.url, 'checkout');
       const prefix = ctx.money.parent + '/checkout_sessions/';
       const id = typeof result.name === 'string' && result.name.startsWith(prefix) ? result.name.slice(prefix.length) : '';
-      // The browser binds the verified Money session with its Signal snapshot.
-      const signal = signalConfig();
       void reportCheckoutStarted(request, data.analyticsGranted, id, currency, entrySurface);
-      const attribution = /^chk-[0-9a-f]{24}$/.test(id) && signal ? {
-        checkoutSessionId:id, ...signal,
-        gpc:resolveEffectiveConsent({storedChoice:'granted'}, request.headers).analytics_storage === 'denied',
-      } : undefined;
-      return json({url, attribution});
+      await bindAtCheckout(request, id, data);
+      return json({url, gpc:resolveEffectiveConsent({storedChoice:'granted'}, request.headers).analytics_storage === 'denied'});
     }
     if (action === 'billing-portal') {
       const jwt = await ctx.accessToken();

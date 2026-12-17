@@ -98,7 +98,7 @@ test('purchase return verifies Money once and independently admits Signal and Ad
   await submit(204, measuredCalls);
   await submit(204, measuredCalls, request({ads_consent:true}, {Cookie:'anymd_session=identity_org_session_fixture_legacy; ' + consentKey + '=all'}));
   const eventId = createHash('sha256').update('anymd:purchase_completed:' + checkoutName).digest('hex');
-  const expected = {consent:'granted', events:[{event_id:eventId, distinct_id:eventId, event_name:'purchase_completed',
+  const expected = {consent:'granted', events:[{event_id:eventId, distinct_id:eventId, event_name:'purchase',
     numeric_value:29.99, properties:{currency:'USD', plan_sku:'anymd_pro', entry_surface:'pro'}}]};
   assert.deepEqual(batches, [expected, expected]);
 
@@ -116,7 +116,7 @@ test('purchase return verifies Money once and independently admits Signal and Ad
   assert.equal(batches.length, 2);
   row = {...verified, amount_total:'4639', currency_code:'JPY', metadata:{entry_surface:'test@example.invalid', ref:'private'}};
   await submit(204, measuredCalls);
-  assert.deepEqual(batches[2], {consent:'granted', events:[{event_id:eventId, distinct_id:eventId, event_name:'purchase_completed',
+  assert.deepEqual(batches[2], {consent:'granted', events:[{event_id:eventId, distinct_id:eventId, event_name:'purchase',
     numeric_value:4639, properties:{currency:'JPY', plan_sku:'anymd_pro'}}]});
   row = verified;
 

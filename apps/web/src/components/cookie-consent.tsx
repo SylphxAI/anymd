@@ -2,8 +2,8 @@ import { A, useLocation } from '@solidjs/router';
 import { createContext, createEffect, createSignal, onCleanup, onMount, Show, useContext, type ParentProps } from 'solid-js';
 import { getRequestEvent } from 'solid-js/web';
 import { ids } from '@sylphx/sdk';
-import { bindCheckoutAttribution, createSignalBrowser, detectSignalRegion, resolveEffectiveConsent, type SignalConsent } from '@sylphx/sdk/signal';
-import { analyticsPath, behavioralParameters, type BehavioralEvent, clearGoogleCookies, configureGoogleAds, isPricingPage, measurementId, startGoogle, stopGoogle, track, trackBehavioral, updateGoogleConsent } from '@/lib/analytics';
+import { createSignalBrowser, resolveEffectiveConsent, type SignalConsent } from '@sylphx/sdk/signal';
+import { analyticsPath, behavioralParameters, type BehavioralEvent, clearGoogleCookies, configureGoogleAds, isPricingPage, startGoogle, stopGoogle, track, trackBehavioral, updateGoogleConsent } from '@/lib/analytics';
 import { consentKey, savedSignalChoice, signalChoiceKey, signalChoices, signalStorage, type Choice } from '@/lib/consent';
 import { canonicalOrigin } from '@/lib/app-origin';
 import { localeFromPath } from '@/lib/marketing-locale';
@@ -12,13 +12,13 @@ import { checkoutParameters } from '@/lib/funnel';
 import type { EntrySurface } from '@/lib/entry-surface';
 import { parseSignupSignal, signupCookie, type SignupSignal } from '@/lib/signup';
 
-type CheckoutBinding = {checkoutSessionId: string; apiKey: string; baseUrl: string; gpc: boolean};
-type SignalBrowser = ReturnType<typeof createSignalBrowser>;
+type SignalBrowser = ReturnType<typeof createSignalBrowser<true>>;
 const CookieContext = createContext<{
   carryCampaign: () => boolean;
   purchaseAds: () => ReturnType<typeof configureGoogleAds>;
   open: (from: HTMLButtonElement) => void;
-  bindCheckout: (binding?: CheckoutBinding) => Promise<void>;
+  checkoutTouch: () => unknown;
+  adsAllowed: () => boolean;
   analyticsAllowed: () => boolean;
   beginCheckout: (currency: string, entrySurface: EntrySurface, checkoutIntent: string) => Promise<void>;
   trackBehavioral: (...event: BehavioralEvent) => void;
@@ -101,13 +101,13 @@ export function CookieConsent(props: ParentProps) {
       window.removeEventListener('pageshow', restore);
     });
     const eligible = eligibleHost();
-    void (eligible ? detectSignalRegion() : Promise.resolve(undefined)).then(region => {
+    queueMicrotask(() => {
       if (disposed) return;
       pendingSignup = takeSignup();
-      setStrict(resolveEffectiveConsent({region}).analytics_storage === 'denied' && !gpc());
+      setStrict(eligible && !gpc());
       let storageUsable = true;
       try { migrateChoice(); } catch { storageUsable = false; }
-      instance = createSignalBrowser({region:region ?? 'XX', gpc:headerGpc || !eligible || !storageUsable, storageKey:signalStorage, ingest});
+      instance = createSignalBrowser({requireExplicitConsent:true, autocapture:false, gpc:headerGpc || !eligible || !storageUsable, storageKey:signalStorage, ingest});
       setBrowser(instance);
     });
   });
@@ -209,25 +209,19 @@ export function CookieConsent(props: ParentProps) {
     carryCampaign() {
       const signal = browser();
       changed();
-      return !gpc() && (!signal || (strict() && !hasChoice()));
+      return !!signal && hasChoice() && fullAdConsent(signal.getConsent(), gpc());
     },
     open(from: HTMLButtonElement) {
       trigger = from;
       setManual(true);
       queueMicrotask(() => firstAction?.focus());
     },
-    async bindCheckout(binding?: CheckoutBinding) {
-      if (!binding) return;
-      const {checkoutSessionId, apiKey, baseUrl, gpc} = binding;
-      const checkout = {checkoutSessionId};
-      const options = {apiKey, baseUrl, gaMeasurementId:measurementId, pageLocation:new URL('/pricing', canonicalOrigin), signal:AbortSignal.timeout(750)};
+    adsAllowed: () => fullAdConsent(browser()?.getConsent(), gpc()),
+    checkoutTouch() {
       const signal = browser();
-      if (gpc || !signal) await bindCheckoutAttribution(checkout, {...options, privacy:{storedChoice:'denied'}});
-      else await signal.bindCheckoutAttribution(checkout, options);
+      return signal?.getConsent().analytics_storage === 'granted' ? signal.capture() : undefined;
     },
     trackBehavioral(...event: BehavioralEvent) {
-      // The new funnel requires an explicit choice even where the existing
-      // Paid-UA flow permits regional defaults. Signal rechecks GPC on read.
       const signal = browser();
       const consent = signal?.getConsent();
       if (!hasChoice() || consent?.analytics_storage !== 'granted') return;

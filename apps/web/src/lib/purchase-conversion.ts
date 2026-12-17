@@ -5,6 +5,7 @@ import { appOrigin, failure, HttpError, json, sameOriginJson } from './http';
 import { checkoutKey, moneyContext } from './money';
 import { readSettledCheckout } from './money-http';
 import { signalConfig } from './signal-config';
+import { checkoutChoice } from './checkout-binding';
 import { checkoutAnalyticsAllowed, signalPurchaseCompleted } from './signal-server';
 
 const path = '/api/anymd/purchase-conversion';
@@ -29,7 +30,7 @@ export async function purchaseConversion(request: Request) {
   try {
     const data = await sameOriginJson(request);
     const analytics = checkoutAnalyticsAllowed(request, data.analytics_consent);
-    const ads = data.ads_consent === true && fullAdConsent(resolveEffectiveConsent({storedChoice:'granted'}, request.headers));
+    const ads = data.ads_consent === true && checkoutChoice(request) === 'granted' && fullAdConsent(resolveEffectiveConsent({storedChoice:'granted'}, request.headers));
     if (!analytics && !ads) throw new HttpError(403, 'purchase_consent_required');
     const signal = analytics ? signalConfig() : undefined;
     const adsConfig = ads && googleAdsConfig(process.env.ANYMD_GOOGLE_ADS_ID, process.env.ANYMD_GOOGLE_ADS_PURCHASE_LABEL);

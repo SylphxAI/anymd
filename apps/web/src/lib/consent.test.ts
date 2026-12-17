@@ -9,16 +9,17 @@ const full = {analytics_storage:'granted', ad_storage:'granted', ad_user_data:'g
 const checkoutSessionId = 'chk-111111111111111111111111';
 const identity = {checkout_session_id:checkoutSessionId};
 const ga = {ga_client_id:'123.456', ga_session_id:'1700000001', page_location:'https://example.invalid/pricing?utm_source=search'};
-const ads = {gclid:'Click_123', gbraid:'Braided_1', wbraid:'Braided_2', fbc:'fb.1.1700000000000.Other_Click', fbp:'fb.1.1700000000000.12345'};
+const now = Date.now();
+const ads = {gclid:'Click_123', gbraid:'Braided_1', wbraid:'Braided_2', gclid_first_seen_at:now, gbraid_first_seen_at:now, wbraid_first_seen_at:now};
 
 async function binding(privacy: Parameters<typeof resolveEffectiveConsent>[0], gpc?: string) {
-  const headers = new Headers({Cookie:'_ga=GA1.1.123.456; _ga_OTHER=GS1.1.999; _ga_EXAMPLE=GS2.1.s1700000001$o1; _fbc=' + ads.fbc + '; _fbp=' + ads.fbp});
+  const headers = new Headers({Cookie:'_ga=GA1.1.123.456; _ga_OTHER=GS1.1.999; _ga_EXAMPLE=GS2.1.s1700000001$o1; _fbc=' + `fb.1.${now}.Other_Click; _fbp=fb.1.${now}.12345`});
   if (gpc) headers.set('Sec-GPC', gpc);
   let payload: unknown;
   await bindCheckoutAttribution({checkoutSessionId}, {
-    apiKey:'fixture', headers, privacy, gaMeasurementId:'G-EXAMPLE',
+    baseUrl:'https://api.sylphx.com', apiKey:'fixture', headers, privacy, gaMeasurementId:'G-EXAMPLE',
     pageLocation:new URL('https://example.invalid/pricing?checkout_proof=private#private'),
-    attribution:{gclid:ads.gclid, gbraid:ads.gbraid, wbraid:ads.wbraid, utm_source:'search'},
+    attribution:{firstSeenAt:{gclid:now, gbraid:now, wbraid:now}, gclid:ads.gclid, gbraid:ads.gbraid, wbraid:ads.wbraid, utm_source:'search'},
     fetch:async (url, options) => {
       assert.equal(String(url), 'https://api.sylphx.com/v1/events/attribution_bindings');
       payload = JSON.parse(String(options?.body));
@@ -66,11 +67,11 @@ test('legacy Analytics only maps to analytics_only and binds GA but no ad identi
 });
 
 test('explicit choices survive migration; GPC overrides opt-in and opt-out defaults', async () => {
-  assert.deepEqual(await binding({region:'US', storedChoice:savedSignalChoice('reject')}), {...identity, consent:denied});
+  assert.deepEqual(await binding({region:'US', storedChoice:savedSignalChoice('reject')}), {...identity, consent:{...denied, meta_capi:'denied'}});
   assert.deepEqual(await binding({region:'CH', storedChoice:savedSignalChoice('all')}), {...identity, consent:full, ...ga, ...ads});
   for (const region of ['DE', 'US']) {
     for (const storedChoice of [undefined,'denied','analytics_only','granted'] as const) {
-      assert.deepEqual(await binding({region, storedChoice}, '0, 1'), {...identity, consent:denied});
+      assert.deepEqual(await binding({region, storedChoice}, '0, 1'), {...identity, gpc:true, consent:{...denied, meta_capi:'denied'}});
     }
   }
 });

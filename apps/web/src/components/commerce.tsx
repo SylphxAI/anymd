@@ -83,13 +83,11 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
           const result = await request('checkout', {
             currency:code, consent:consent(), checkoutIntent:checkout.key,
             entrySurface:checkout.entrySurface, analyticsGranted:analytics.analyticsAllowed(),
+            adsGranted:analytics.adsAllowed(), attribution:analytics.checkoutTouch(),
           });
           if (!result.url) throw new Error('Checkout did not return a link.');
           // Measurement must never prevent purchase.
-          await Promise.allSettled([
-            result.attribution?.gpc ? undefined : analytics.beginCheckout(code, checkout.entrySurface, checkout.key),
-            analytics.bindCheckout(result.attribution),
-          ]);
+          if (!result.gpc) await analytics.beginCheckout(code, checkout.entrySurface, checkout.key).catch(() => {});
           location.assign(result.url);
         }
         catch (err) {

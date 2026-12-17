@@ -66,6 +66,7 @@ test('only a Money refusal of an authorized checkout create sends an optional ch
       assert.equal(outgoing.headers.get('idempotency-key'), `anymd-${user}-${intent}`);
       return moneyReply();
     }
+    if (outgoing.url === signal + '/v1/events/attribution_bindings') return Response.json({}, {status:201});
     if (outgoing.url === ingest && outgoing.method === 'POST') {
       const raw = await outgoing.text();
       batches.push({raw, body:JSON.parse(raw)});
@@ -143,8 +144,8 @@ test('only a Money refusal of an authorized checkout create sends an optional ch
   // A created checkout is never a failure, even if its link is unusable afterwards.
   const name = parent + '/checkout_sessions/chk-111111111111111111111111';
   moneyReply = () => Response.json({name, url:'https://checkout.stripe.com/c/pay/fixture'});
-  const created = await submit(request(), 200, {url:'https://checkout.stripe.com/c/pay/fixture', attribution:{
-    checkoutSessionId:'chk-111111111111111111111111', apiKey:settings.SYLPHX_PUBLISHABLE_KEY, baseUrl:signal, gpc:false}});
+  const created = await submit(request(), 200, {url:'https://checkout.stripe.com/c/pay/fixture', gpc:false});
+  assert.ok(calls.includes(signal + '/v1/events/attribution_bindings'));
   assert.deepEqual(created.map(batch => batch.events[0].event_name), ['checkout_started']);
   moneyReply = () => Response.json({name, url:'https://processor.example.invalid/pay'});
   assert.deepEqual(await submit(request(), 502, {code:'billing_unavailable'}), []);

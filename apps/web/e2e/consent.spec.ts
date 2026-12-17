@@ -2,7 +2,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './fixture-test';
 import { randomBytes } from 'node:crypto';
 import { signupCookie } from '../src/lib/signup';
-import { fixturePublishable } from './origins';
 
 const tag = 'https://www.googletagmanager.com/gtag/js?id=G-R4TD2Z8RR7';
 const googleHost = /(?:^|\.)(?:googletagmanager\.com|google-analytics\.com|googleadservices\.com|doubleclick\.net|google\.com)$/;
@@ -93,9 +92,7 @@ for (const [label, code] of optInRegions) {
     expect(google).toEqual([]);
     await buttons[0].click();
     await expect(banner).toHaveCount(0);
-    const trace = page.waitForResponse('**/cdn-cgi/trace');
     await page.reload();
-    await trace;
     await page.getByRole('button', {name:'Cookie settings', exact:true}).click();
     await expect(buttons[0]).toBeFocused();
     await page.keyboard.press('Escape');
@@ -129,21 +126,18 @@ test('analytics-only opt-in emits clean pricing event; withdrawal stops future G
 });
 
 for (const country of ['US','CA','AU']) {
-  test(country + ' starts with all four permissions without a banner click', async ({ page }) => {
+  test(country + ' requires a choice before any measurement', async ({ page }) => {
     const google = await isolate(page, country);
     await page.goto('/pricing');
-    await expect.poll(() => google).toEqual([tag]);
-    await expect(panel(page)).toHaveCount(0);
-    expect((await commands(page))[0]).toEqual(['consent','default',all]);
-    expect(await events(page, 'pricing_view')).toHaveLength(1);
+    await expect(panel(page)).toBeVisible();
+    expect(google).toEqual([]);
+    expect(await commands(page)).toEqual([]);
   });
 }
 
 test('GPC overrides the non-EEA defaults and an explicit allow choice', async ({ page }) => {
   const google = await isolate(page, 'US', true);
-  const trace = page.waitForResponse('**/cdn-cgi/trace');
   await page.goto('/pricing');
-  await trace;
   await expect(panel(page)).toHaveCount(0);
   await page.getByRole('button', {name:'Cookie settings', exact:true}).click();
   await expect(panel(page)).toContainText('Global Privacy Control');
@@ -188,7 +182,7 @@ test('checkout works with no consent and sends no GA commands or analytics stora
     expect(route.request().postDataJSON()).toMatchObject({entrySurface:'studio_cite_preview'});
     expect(await commands(page)).toEqual([]);
     expect(await page.evaluate(() => Reflect.get(window, '__storageWrites'))).toEqual([]);
-    await route.fulfill({json:{url:'/pro/thanks?session_id=cs_test_NOT_FOR_GOOGLE', attribution:{checkoutSessionId, apiKey, baseUrl:eventsOrigin, gpc:false}}});
+    await route.fulfill({json:{url:'/pro/thanks?session_id=cs_test_NOT_FOR_GOOGLE', gpc:false}});
   });
   await page.goto('/pricing?entry_surface=studio_cite_preview');
   await expect(panel(page)).toBeVisible();
@@ -202,21 +196,21 @@ test('checkout works with no consent and sends no GA commands or analytics stora
   expect(await commands(page)).toEqual([]);
   expect(await page.evaluate(() => ({writes:Reflect.get(window, '__storageWrites'), gtag:typeof Reflect.get(window, 'gtag')}))).toEqual({writes:[], gtag:'undefined'});
   expect(hits).toEqual([]);
-  expect(bindings).toEqual([{checkout_session_id:checkoutSessionId, consent:denied}]);
+  expect(bindings).toEqual([]);
 });
 
-test('implicit US consent binds complete attribution after real sign-in and Money checkout', async ({ page }) => {
+test('explicit US opt-in forwards attribution to the server after real sign-in and Money checkout', async ({ page }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), 'Requires loopback Auth and Money fixtures');
   await isolate(page, 'US');
   const bindings = await captureBindings(page);
   await page.route('**/api/anymd/checkout', async route => {
     const response = await route.fetch();
     const json = await response.json();
-    expect(json.attribution).toEqual({checkoutSessionId, apiKey:fixturePublishable, baseUrl:'https://127.0.0.1:3031', gpc:false});
-    // The SDK requires HTTPS. Point it at the browser-intercepted Events origin.
-    await route.fulfill({response, json:{...json, attribution:{...json.attribution, apiKey, baseUrl:eventsOrigin}}});
+    expect(json.attribution).toBeUndefined();
+    await route.fulfill({response});
   });
   await page.goto('/pricing?gclid=Ad-Click_123&gbraid=Braided_1&wbraid=Braided_2&utm_source=search&currency=HKD&proof=private');
+  await panel(page).getByRole('button', {name:'Allow analytics & ads'}).click();
   await expect(page.locator('#anymd-google-tag')).toHaveCount(1);
   await expect(panel(page)).toHaveCount(0);
   await setAttributionCookies(page);
@@ -233,16 +227,14 @@ test('implicit US consent binds complete attribution after real sign-in and Mone
   expect(created.ok()).toBe(true);
   expect(created.request().postDataJSON()).toMatchObject({currency:'HKD'});
   await expect(page).toHaveURL(url => url.origin === 'https://checkout.stripe.com');
-  expect(bindings).toEqual([{
-    checkout_session_id:checkoutSessionId, consent:all,
-    ga_client_id:'123.1700000000', ga_session_id:'1700000001', gclid:'Ad-Click_123', gbraid:'Braided_1', wbraid:'Braided_2', fbc, fbp,
-    page_location:'https://anymd.sylphx.com/pricing?utm_source=search',
-  }]);
+  expect(created.request().postDataJSON()).toMatchObject({analyticsGranted:true, adsGranted:true,
+    attribution:{gclid:'Ad-Click_123', gbraid:'Braided_1', wbraid:'Braided_2', utm_source:'search'}});
+  expect(bindings).toEqual([]);
 });
 
 for (const [label, choice, serverGpc, expected] of [
-  ['Canada implicit grant', null, false, all],
-  ['Australia implicit grant', null, false, all],
+  ['Canada without choice', null, false, all],
+  ['Australia without choice', null, false, all],
   ['explicit rejection', 'Reject optional', false, denied],
   ['analytics-only opt-in', 'Analytics only', false, analyticsOnly],
   ['server GPC override', 'Allow analytics & ads', true, denied],
@@ -251,24 +243,20 @@ for (const [label, choice, serverGpc, expected] of [
     const bindings = await captureBindings(page);
     await isolate(page, label.startsWith('Australia') ? 'AU' : 'CA');
     await page.route('**/api/auth/session*', route => route.fulfill({json:{authConfigured:true, user:{name:'Test', email:'test@example.invalid'}}}));
-    await page.route('**/api/anymd/checkout', route => route.fulfill({json:{url:'/pro/thanks?session_id=cs_test_Fixture123', attribution:{checkoutSessionId, apiKey, baseUrl:eventsOrigin, gpc:serverGpc}}}));
+    await page.route('**/api/anymd/checkout', route => route.fulfill({json:{url:'/pro/thanks?session_id=cs_test_Fixture123', gpc:serverGpc}}));
     await page.goto('/pricing?gclid=Ad-Click_123&utm_source=search&proof=private');
-    await expect(page.locator('#anymd-google-tag')).toHaveCount(1);
+    await expect(panel(page)).toBeVisible();
     if (choice) {
-      await page.getByRole('button', {name:'Cookie settings', exact:true}).click();
       await panel(page).getByRole('button', {name:choice}).click();
       await expect(page.locator('#anymd-google-tag')).toHaveCount(choice === 'Reject optional' ? 0 : 1);
       await expect(panel(page)).toHaveCount(0);
     }
+    if (!choice) await panel(page).evaluate(element => { element.style.display = 'none'; });
     await setAttributionCookies(page);
     await page.getByRole('checkbox').check();
     await page.getByRole('button', {name:'Continue to secure checkout'}).click();
     await expect(page).toHaveURL('/pro/thanks');
-    expect(bindings).toEqual([{
-      checkout_session_id:checkoutSessionId, consent:expected,
-      ...(expected.analytics_storage === 'granted' && {ga_client_id:'123.1700000000', ga_session_id:'1700000001', page_location:'https://anymd.sylphx.com/pricing?utm_source=search'}),
-      ...(expected.ad_storage === 'granted' && {gclid:'Ad-Click_123', fbc, fbp}),
-    }]);
+    expect(bindings).toEqual([]);
   });
 }
 
@@ -391,7 +379,7 @@ for (const [scenario, choice, country, gpc] of [
       const google = await isolate(page, country, gpc);
       await watchStorage(page);
       const signUp = scenario === 'new' && choice === 'analytics' && !gpc;
-      const gaAllowed = !gpc && (choice === 'analytics' || (choice === null && country === 'US'));
+      const gaAllowed = !gpc && choice === 'analytics';
       const next = '/pricing?entry_surface=cli_video&email=private%40example.invalid#private';
       if (live) {
         await page.route('**/api/auth/**', route => {
@@ -409,7 +397,6 @@ for (const [scenario, choice, country, gpc] of [
         await panel(page).getByRole('button', {name:choice === 'reject' ? 'Reject optional' : 'Analytics only'}).click();
       }
       const callback = page.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/callback');
-      const trace = page.waitForResponse('**/cdn-cgi/trace');
       const landing = await page.goto(live ? '/api/auth/callback' : '/sign-in?next=' + encodeURIComponent(next));
       if (!live) await page.getByRole('link', {name:'Continue with Google'}).click();
       const response = await callback;
@@ -426,7 +413,6 @@ for (const [scenario, choice, country, gpc] of [
         if (signUp) expect(handoff).toEqual([expect.stringMatching(/^anymd_signup=google\.cli_video;/)]);
         else expect(handoff).toEqual([]);
       }
-      await trace;
       await expect(page).toHaveURL(next);
       if (gaAllowed) await expect.poll(async () => (await events(page, 'page_view')).length).toBe(1);
       else if (choice === null && !gpc) await expect(panel(page)).toBeVisible();

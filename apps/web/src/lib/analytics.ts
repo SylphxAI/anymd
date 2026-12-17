@@ -1,7 +1,7 @@
 import type { SignalConsent } from '@sylphx/sdk/signal';
 import type { checkoutParameters } from './funnel';
 import { knownEntrySurface, knownProCtaSurface, type EntrySurface, type ProCtaSurface } from './entry-surface';
-import { fullAdConsent, googleAdsConfig, type PurchaseConversion } from './google-ads';
+import { fullAdConsent, googleAdsConfig } from './google-ads';
 import type { SignupSignal } from './signup';
 import { isCurrency, type Currency } from './catalog';
 import { localeFromPath, localizedPath, locales, type Locale } from './marketing-locale';
@@ -69,15 +69,6 @@ export function configureGoogleAds(consent: SignalConsent | undefined, gpc: bool
 
 export function updateGoogleConsent(consent: SignalConsent) {
   google().gtag?.('consent', 'update', consent);
-}
-
-export function trackPurchaseConversion(ads: NonNullable<ReturnType<typeof googleAdsConfig>>, purchase: PurchaseConversion) {
-  const w = google();
-  if (w[gaDisable] || !w.gtag) return false;
-  w.gtag('event', 'conversion', {send_to:ads.googleAdsId + '/' + ads.googleAdsPurchaseLabel,
-    value:purchase.value, currency:purchase.currency, transaction_id:purchase.transactionId,
-    page_location:pageLocation('/pro/thanks'), page_referrer:'', page_title:'Anymd'});
-  return true;
 }
 
 export function stopGoogle() {

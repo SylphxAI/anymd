@@ -16,12 +16,12 @@ export function checkoutAnalyticsAllowed(request: Request, browserGrant: unknown
 
 type SignalConfig = NonNullable<ReturnType<typeof signalConfig>>;
 
-async function sendCheckoutEvent(config: SignalConfig, event_name: 'checkout_started' | 'purchase_completed',
+async function sendCheckoutEvent(config: SignalConfig, event_name: 'checkout_started' | 'purchase',
   checkoutName: string, value: number, currency: string, plan_sku: string, entry_surface: EntrySurface | undefined,
   signal: AbortSignal, send: typeof fetch) {
   // The same Money resource can be seen on retries and on other devices.
   // Signal deduplicates by event ID without receiving the raw resource or buyer identity.
-  const event_id = createHash('sha256').update('anymd:' + event_name + ':' + checkoutName).digest('hex');
+  const event_id = createHash('sha256').update('anymd:' + (event_name === 'purchase' ? 'purchase_completed' : event_name) + ':' + checkoutName).digest('hex');
   const response = await send(config.baseUrl + '/v1/analytics/events:batch', {
     method:'POST', redirect:'error', cache:'no-store', signal,
     headers:{'X-Sylphx-Key':config.apiKey, 'Content-Type':'application/json'},
@@ -52,7 +52,7 @@ export async function signalPurchaseCompleted(request: Request, config: SignalCo
   if (request.signal.aborted || checkout.livemode !== true || !isCurrency(currency) || !Array.isArray(items) ||
       items.length !== 1 || items[0]?.price !== price.key) return;
   try {
-    await sendCheckoutEvent(config, 'purchase_completed', checkout.name, value, currency, price.key,
+    await sendCheckoutEvent(config, 'purchase', checkout.name, value, currency, price.key,
       knownEntrySurface(checkout.metadata?.entry_surface), AbortSignal.any([request.signal, AbortSignal.timeout(750)]), fetch);
   } catch { /* Signal transport failures cannot block the return or the Ads claim. */ }
 }

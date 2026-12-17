@@ -31,10 +31,10 @@ serve({ hostname: '127.0.0.1', port: 3031, tls:{cert:process.env.NITRO_SSL_CERT,
       request.headers.get('x-sylphx-key') === fixturePublishable && !request.headers.has('authorization')) {
     const body = await request.json();
     const event = body.events?.[0];
-    if (body.consent === 'granted' && ['checkout_started', 'purchase_completed'].includes(event?.event_name)) {
+    if (body.consent === 'granted' && ['checkout_started', 'purchase'].includes(event?.event_name)) {
       const rows = checkoutBatches.get(event.event_id) ?? [];
       checkoutBatches.set(event.event_id, [...rows, event]);
-      if (event.event_name === 'purchase_completed') return new Response(null, {status:204});
+      if (event.event_name === 'purchase') return new Response(null, {status:204});
       await Bun.sleep(500);
     }
     return new Response(null, {status:503, headers:{'Access-Control-Allow-Origin':'*'}});
