@@ -274,8 +274,23 @@ jobs:
       - name: Test Markdown corpus downloader
         run: python3 -I scripts/test_fetch_markdown_corpus.py
 
+      - name: Restore Markdown regression corpus
+        id: corpus
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/markdown-corpus
+          key: markdown-corpus-v1-${{ hashFiles('corpus/markdown-regression.json') }}
+
+      # Always verify every PDF against the manifest, including on an exact hit.
       - name: Fetch Markdown regression corpus
         run: bash scripts/fetch-markdown-corpus.sh "${RUNNER_TEMP}/markdown-corpus"
+
+      - name: Save verified corpus before the Rust suite
+        if: steps.corpus.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/markdown-corpus
+          key: ${{ steps.corpus.outputs.cache-primary-key }}
 
       - name: Rust core tests
         env:
