@@ -87,7 +87,9 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
           });
           if (!result.url) throw new Error('Checkout did not return a link.');
           // Measurement must never prevent purchase.
-          if (!result.gpc) await analytics.beginCheckout(code, checkout.entrySurface, checkout.key).catch(() => {});
+          if (!result.gpc) await analytics.beginCheckout(code, checkout.entrySurface, checkout.key).catch(() => {
+            console.warn('Checkout measurement unavailable; continuing to payment.');
+          });
           location.assign(result.url);
         }
         catch (err) {
