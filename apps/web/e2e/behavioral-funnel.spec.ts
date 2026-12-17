@@ -52,23 +52,21 @@ for (const mode of ['no choice', 'denied', 'browser GPC', 'HTTP GPC'] as const) 
       if (mode !== 'no choice') localStorage.setItem(key, mode === 'denied' ? 'denied' : 'granted');
     }, {key:signalChoiceKey, gpc:privacyMode, mode});
     await page.goto('/zh-Hant/pricing?proof=private-price');
-    if (mode === 'no choice') await expect(page.locator('#anymd-google-tag')).toHaveCount(1);
-    else {
+    if (mode !== 'no choice') {
       // Open settings to wait for the active consent provider before asserting silence.
       await page.getByRole('button', {name:'Cookie 設定', exact:true}).click();
-      await expect(page.getByRole('button', {name:'拒絕選用項目'})).toBeEnabled();
-      expect(await readQueue(page)).toEqual([]);
     }
+    expect(await readQueue(page)).toEqual([]);
+    await expect(page.getByRole('button', {name:'拒絕選用項目'})).toBeEnabled();
+    await expect(page.locator('#anymd-google-tag')).toHaveCount(0);
     await page.goto('/studio');
     await page.getByRole('button', {name:'Sample PDF'}).click();
     await expect(page.getByLabel('Markdown output')).toContainText('Quarterly Field Report');
     await page.getByText('See the verified quote in sample.pdf').click();
     await expect(page.getByText('Exact quote verified')).toBeVisible();
     for (const name of ['document_converted', 'paywall_view']) expect(await events(page, name)).toEqual([]);
-    if (mode !== 'no choice') {
-      expect(await readQueue(page)).toEqual([]);
-      expect(hits).toEqual([]);
-    }
+    expect(await readQueue(page)).toEqual([]);
+    expect(hits).toEqual([]);
   });
 }
 

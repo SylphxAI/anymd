@@ -4,8 +4,9 @@ import { signalChoiceKey } from '../src/lib/consent';
 const articlePath = '/use-cases/pdf-and-office-to-markdown-mcp';
 const surface = 'entry_surface=seo_pdf-and-office-to-markdown-mcp';
 const samplePath = '/studio?sample=pdf&' + surface;
-const campaign = 'gclid=FIXTURE_PDF&utm_source=editorial-fixture&utm_medium=cpc&utm_campaign=PDF+sample';
-const incoming = campaign + '&entry_surface=cli_pdf&sample=video&sample=document&unrelated=drop-me';
+const campaign = 'utm_source=editorial-fixture&utm_medium=cpc&utm_campaign=PDF+sample';
+const landingCampaign = 'gclid=FIXTURE_PDF&' + campaign;
+const incoming = landingCampaign + '&entry_surface=cli_pdf&sample=video&sample=document&unrelated=drop-me';
 
 for (const mode of ['ordinary', 'before consent', 'GPC'] as const) {
   test('PDF and Office article opens the local PDF sample: ' + mode, async ({ page, context }) => {

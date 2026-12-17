@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureLegacySession } from './origins';
 
-const touch = 'gclid=TEST999&utm_source=google&utm_medium=cpc';
+const touch = 'utm_source=google&utm_medium=cpc';
+const landingCampaign = 'gclid=TEST999&' + touch;
 const comparison = '/vs/markdownify-mcp';
 const pro = '/pricing?entry_surface=seo_vs-markdownify-mcp';
 const banner = (page: Page) => page.getByRole('complementary', {name:'Cookie settings'});
@@ -32,7 +33,7 @@ for (const [home, pricing, signInPath, signIn] of [
       ['.pro-panel', /Pro/, 'home_pro_panel'],
     ] as const) {
       await test.step(surface, async () => {
-        const response = await page.goto(home + '?' + touch + '&entry_surface=cli_pdf');
+        const response = await page.goto(home + '?' + landingCampaign + '&entry_surface=cli_pdf');
         const checkout = pricing + '?entry_surface=' + surface;
         const href = checkout + '&' + touch;
         expect(await response!.text()).toContain('href="' + href.replaceAll('&', '&amp;') + '"');
@@ -52,7 +53,7 @@ for (const [home, pricing, signInPath, signIn] of [
 
 test('comparison pre-consent links carry only allowed campaign values into pricing', async ({ page }) => {
   const hits = await isolate(page);
-  const response = await page.goto(comparison + '?' + touch + '&entry_surface=cli_pdf&email=private');
+  const response = await page.goto(comparison + '?' + landingCampaign + '&entry_surface=cli_pdf&email=private');
   const article = page.locator('article.comparison-page');
   const cta = article.getByRole('link', {name:'See Anymd Pro', exact:true});
   expect(await response!.text()).toContain('href="' + (pro + '&' + touch).replaceAll('&', '&amp;') + '"');
@@ -73,7 +74,7 @@ test('comparison pre-consent links carry only allowed campaign values into prici
 test('comparison drops campaign values when rejected and emits no copy or CTA telemetry', async ({ page, context }) => {
   const hits = await isolate(page);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto(comparison + '?' + touch);
+  await page.goto(comparison + '?' + landingCampaign);
   const cta = page.getByRole('link', {name:'See Anymd Pro', exact:true});
   await expect(cta).toHaveAttribute('href', pro + '&' + touch);
   await banner(page).getByRole('button', {name:'Reject optional'}).click();
@@ -85,12 +86,28 @@ test('comparison drops campaign values when rejected and emits no copy or CTA te
   await expect(page).toHaveURL(pro);
   expect(await queue(page)).toEqual([]);
   expect(hits).toEqual([]);
+  const reload = await page.goto(comparison + '?' + landingCampaign);
+  expect(await reload!.text()).not.toMatch(/<a\b[^>]*href="[^"]*(?:gclid|utm_source)=/);
+  await expect(cta).toHaveAttribute('href', pro);
+  expect(hits).toEqual([]);
+});
+
+test('full grant adds Google click IDs only to eligible internal links', async ({page}) => {
+  const hits = await isolate(page);
+  const response = await page.goto(comparison + '?' + landingCampaign + '&email=private');
+  expect(await response!.text()).not.toMatch(/<a\b[^>]*href="[^"]*gclid=/);
+  const cta = page.getByRole('link', {name:'See Anymd Pro', exact:true});
+  await expect(cta).toHaveAttribute('href', pro + '&' + touch);
+  expect(hits).toEqual([]);
+  await banner(page).getByRole('button', {name:'Allow analytics & ads'}).click();
+  await expect(cta).toHaveAttribute('href', pro + '&' + landingCampaign);
+  await expect(page.locator('a[href^="https://"][href*="gclid="]')).toHaveCount(0);
 });
 
 test('comparison copies and Pro CTA send only allowlisted analytics after opt-in', async ({ page, context, baseURL }) => {
   const hits = await isolate(page);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto(comparison + '?' + touch + '&email=private#private');
+  await page.goto(comparison + '?' + landingCampaign + '&email=private#private');
   const commands = [
     ['One-shot CLI', 'Copy command', 'convert_command'],
     ['Global CLI', 'Copy CLI commands', 'cli_install'],
@@ -120,7 +137,7 @@ test('comparison copies and Pro CTA send only allowlisted analytics after opt-in
   await page.getByRole('button', {name:'Copy Markdown', exact:true}).click();
   await expect.poll(copies).toEqual([...commandEvents, ['event', 'output_copied', {...details, surface:'markdownify_mcp_demo'}]]);
   await page.getByRole('link', {name:'See Anymd Pro', exact:true}).click();
-  await expect(page).toHaveURL(pro);
+  await expect(page).toHaveURL(pro + '&' + touch);
   await expect.poll(async () => (await queue(page)).filter(row => row[1] === 'pro_cta_clicked')).toEqual([
     ['event', 'pro_cta_clicked', {...details, entry_surface:'seo_vs-markdownify-mcp'}],
   ]);
@@ -128,7 +145,7 @@ test('comparison copies and Pro CTA send only allowlisted analytics after opt-in
 
 test('task index, docs sidebar and docs search preserve campaign in both hrefs and navigation', async ({ page }) => {
   const hits = await isolate(page);
-  await page.goto('/tasks?' + touch);
+  await page.goto('/tasks?' + landingCampaign);
   const guide = page.getByRole('link', {name:/Check a PDF citation/});
   await expect(banner(page).getByRole('button', {name:'Reject optional'})).toBeEnabled();
   await expect(guide).toHaveAttribute('href', '/tasks/check-pdf-citation?' + touch);
@@ -152,7 +169,7 @@ test('signed-in free dashboard upgrade and CLI docs retain campaign until reject
   await context.addCookies([{name:'anymd_session', value:fixtureLegacySession, url:baseURL!}]);
   // Use the loopback Auth session and stub only the read-only plan result.
   await page.route('**/api/anymd/account', route => route.fulfill({json:{plan:'Free OSS'}}));
-  await page.goto('/dashboard?' + touch);
+  await page.goto('/dashboard?' + landingCampaign);
   await expect(banner(page).getByRole('button', {name:'Reject optional'})).toBeEnabled();
   const upgrade = page.getByRole('link', {name:'Upgrade to Anymd Pro'});
   const install = page.getByRole('link', {name:'Install the CLI', exact:true});

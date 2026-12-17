@@ -16,6 +16,7 @@ activeSessions.add(legacySession);
 const flow = randomBytes(32).toString('base64url');
 const challenges = new Map<string, string>();
 const checkoutMetadata = new Map<string, unknown>();
+const bindings = new Map<string, unknown[]>();
 const checkoutBatches = new Map<string, unknown[]>();
 const fixtureUser = 'usr_fixture001';
 serve({ hostname: '127.0.0.1', port: 3031, tls:{cert:process.env.NITRO_SSL_CERT, key:process.env.NITRO_SSL_KEY}, async fetch(request: Request) {
@@ -25,6 +26,15 @@ serve({ hostname: '127.0.0.1', port: 3031, tls:{cert:process.env.NITRO_SSL_CERT,
       request.headers.get('accept') === 'application/json' &&
       request.headers.get('authorization') === 'Bearer ' + ['sylphx', 'sk', 'test', 'fixture'].join('_')) {
     return Response.json({ env: fixtureMoneyParent });
+  }
+  if (url.pathname === '/test/bindings') return Response.json(bindings.get(url.searchParams.get('id') ?? '') ?? []);
+  if (url.pathname === '/v1/events/attribution_bindings' && request.method === 'POST' &&
+      request.headers.get('x-sylphx-key') === fixturePublishable && !request.headers.has('authorization') &&
+      !request.headers.has('cookie') && !request.headers.has('origin')) {
+    const body = await request.json();
+    const id = body.checkout_session_id;
+    bindings.set(id, [...(bindings.get(id) ?? []), body]);
+    return Response.json({binding_id:'fixture', checkout_session_id:id, processor_session_id:null, expires_at:'2030-01-01T00:00:00Z'}, {status:201});
   }
   if (url.pathname === '/test/checkout-batches') return Response.json(checkoutBatches.get(url.searchParams.get('event') ?? '') ?? []);
   if (url.pathname === '/v1/analytics/events:batch' && request.method === 'POST' &&
@@ -69,7 +79,6 @@ serve({ hostname: '127.0.0.1', port: 3031, tls:{cert:process.env.NITRO_SSL_CERT,
       currency_code:scenario === 'JPY' ? 'JPY' : scenario === 'BadCurrency' ? 'usd' : 'USD',
       line_items:[{price:'anymd_pro', quantity:1}], metadata:{entry_surface:'pricing'},
     });
-    const name = checkoutCollection.slice(4) + '/chk-111111111111111111111111';
     const processor_session_id = 'cs_test_Fixture123';
     if (request.method === 'POST' && url.pathname === checkoutCollection && !url.search) {
       const data = await request.json();
@@ -79,8 +88,8 @@ serve({ hostname: '127.0.0.1', port: 3031, tls:{cert:process.env.NITRO_SSL_CERT,
       if (data.subject?.end_user === fixtureUser && data.line_items?.[0]?.price === 'anymd_pro' &&
           new URL(data.success_url).searchParams.get('session_id') === '{CHECKOUT_SESSION_ID}' && /^[a-f0-9]{64}$/.test(intent)) {
         checkoutMetadata.set(intent, data.metadata);
-        // Opt-in isolated variant for Signal tests; leave checkout/conversion fixtures unchanged.
-        const sessionName = intent.startsWith('a04ef234') ? checkoutCollection.slice(4) + '/chk-' + intent.slice(8, 32) : name;
+        // Keep parallel browser journeys isolated, including idempotent retries.
+        const sessionName = checkoutCollection.slice(4) + '/chk-' + intent.slice(8, 32);
         return Response.json({name:sessionName, processor_session_id, url:'https://checkout.stripe.com/c/pay/' + processor_session_id});
       }
     }

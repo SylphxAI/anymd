@@ -422,7 +422,10 @@ for (const [scenario, choice, country, gpc] of [
         method:'google', entry_surface:'cli_video', page_location:origin + '/pricing', page_referrer:'', page_title:'Anymd', send_to:'G-R4TD2Z8RR7',
       }]] : []);
       expect((await page.context().cookies()).some(cookie => cookie.name === signupCookie)).toBe(false);
-      if (!signUp) expect(await page.evaluate(() => Reflect.get(window, '__storageWrites'))).toEqual([]);
+      if (!signUp) {
+        const writes = await page.evaluate(() => Reflect.get(window, '__storageWrites'));
+        expect([...new Set(writes)]).toEqual(gaAllowed ? ['anymd.signal.v1.session'] : []);
+      }
       if (!gaAllowed) {
         expect(await commands(page)).toEqual([]);
         expect(await page.evaluate(() => typeof Reflect.get(window, 'gtag'))).toBe('undefined');
@@ -508,7 +511,6 @@ test('the compact consent bar leaves conversion controls reachable without a cho
 });
 
 const campaign = {
-  gclid:'Synthetic-Click_1', gbraid:'Synthetic-Braid_2', wbraid:'Synthetic-Braid_3',
   utm_source:'search', utm_medium:'cpc', utm_campaign:'PDF & video', utm_id:'campaign-2026', utm_term:'bounding box', utm_content:'frame proof',
 };
 
@@ -521,7 +523,7 @@ for (const acceptOn of ['/pricing', '/sign-in']) {
       Storage.prototype.setItem = function (key, value) { writes.push(key); setItem.call(this, key, value); };
       Object.defineProperty(window, '__campaignWrites', {value:writes});
     });
-    const query = new URLSearchParams({...campaign, unrelated:'do-not-forward'});
+    const query = new URLSearchParams({gclid:'Synthetic-Click_1', gbraid:'Synthetic-Braid_2', wbraid:'Synthetic-Braid_3', ...campaign, unrelated:'do-not-forward'});
     await page.goto('/?' + query);
     const banner = panel(page);
     await expect(banner.getByRole('button', {name:'Allow analytics & ads'})).toBeEnabled();
@@ -564,7 +566,7 @@ test('queues one sanitized manual page_view per path, not for search-only change
   await page.getByRole('navigation', {name:desktop ? 'Main' : 'Mobile', exact:true}).getByRole('link', {name:'Pricing'}).click();
   await expect.poll(views).toEqual([origin + '/', origin + '/pricing']);
   await page.getByLabel('Billing currency').selectOption('EUR');
-  await expect(page).toHaveURL('/pricing?currency=EUR');
+  await expect(page).toHaveURL('/pricing?utm_source=synthetic&currency=EUR');
   expect(await views()).toEqual([origin + '/', origin + '/pricing']);
   await page.getByRole('link', {name:'Sign in to buy Pro'}).click();
   await expect.poll(views).toEqual([origin + '/', origin + '/pricing', origin + '/sign-in']);

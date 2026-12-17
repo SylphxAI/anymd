@@ -126,9 +126,9 @@ for (const locale of locales) {
     await expect(mark).toHaveText(pdfPhrases[0]);
     expect(signalRequests).toEqual([]);
     await allow.click();
-    await expect(pro).toHaveAttribute('href', pricing);
+    await expect(pro).toHaveAttribute('href', pricing + '&' + campaign);
     await activate(pro);
-    await expect(page).toHaveURL(pricing);
+    await expect(page).toHaveURL(pricing + '&' + campaign);
     const ctaEvents = () => events.filter(event => event.event_name === 'pro_cta_clicked').map(event => event.properties);
     await expect.poll(ctaEvents).toEqual([{ entry_surface: surface, path: locale.path, utm_source: 'studio-e2e', utm_campaign: 'quote' }]);
     expect(await page.evaluate(() => Reflect.get(window, 'studioCspViolations'))).toEqual([]);

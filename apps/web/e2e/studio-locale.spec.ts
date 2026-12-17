@@ -66,9 +66,10 @@ test('Studio switches both ways and carries permitted campaign fields into local
     tags.push(route.request().url());
     return route.fulfill({ contentType: 'application/javascript', body: '' });
   });
-  const campaign = 'gclid=fixture&utm_source=locale';
-  await page.goto('/zh-Hant/studio?' + campaign + '&unrelated=do-not-forward#studio-cite-heading');
-  await expect(page).toHaveURL(tw + '?' + campaign + '&unrelated=do-not-forward#studio-cite-heading');
+  const campaign = 'utm_source=locale';
+  const landingCampaign = 'gclid=fixture&' + campaign;
+  await page.goto('/zh-Hant/studio?' + landingCampaign + '&unrelated=do-not-forward#studio-cite-heading');
+  await expect(page).toHaveURL(tw + '?' + landingCampaign + '&unrelated=do-not-forward#studio-cite-heading');
   const english = page.getByRole('link', { name: 'English', exact: true });
   const optIn = page.getByRole('button', { name: '允許分析與廣告', exact: true });
   await expect(optIn).toBeEnabled();
@@ -92,6 +93,6 @@ test('Studio switches both ways and carries permitted campaign fields into local
   expect(await page.evaluate(() => localStorage.getItem('anymd.signal.v1.touch'))).toBeNull();
   await optIn.click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('anymd.signal.v1.touch') ?? 'null')?.touch))
-    .toEqual({ gclid: 'fixture', utm_source: 'locale' });
-  await expect(proofLink).toHaveAttribute('href', tw + '?sample=pdf#studio-cite-heading');
+    .toEqual({ utm_source: 'locale' });
+  await expect(proofLink).toHaveAttribute('href', tw + '?sample=pdf&' + campaign + '#studio-cite-heading');
 });

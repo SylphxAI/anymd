@@ -55,12 +55,12 @@ test('rejecting optional cookies updates links in place without fetching or remo
   await expect(h1).toHaveText('Check whether a PDF quote is on the cited page');
   const cta = article.getByRole('link', {name:'See Anymd Pro — US$29 one-time'});
   const base = '/pricing?entry_surface=task_check_pdf_citation';
-  await expect(cta).toHaveAttribute('href', base + '&gclid=REJ_TEST&utm_source=google');
+  await expect(cta).toHaveAttribute('href', base + '&utm_source=google');
   const bridge = page.getByRole('region', {name:'Try a file of your own'});
   const studio = bridge.getByRole('link', {name:'Open Document Studio'});
   const pro = bridge.getByRole('link', {name:'Anymd Pro — $29 once'});
-  await expect(studio).toHaveAttribute('href', '/studio?gclid=REJ_TEST&utm_source=google');
-  await expect(pro).toHaveAttribute('href', base + '&gclid=REJ_TEST&utm_source=google');
+  await expect(studio).toHaveAttribute('href', '/studio?utm_source=google');
+  await expect(pro).toHaveAttribute('href', base + '&utm_source=google');
   await h1.evaluate(node => node.dataset.retained = 'true');
   const text = await article.textContent();
   await page.getByRole('button', {name:'Reject optional', exact:true}).click();

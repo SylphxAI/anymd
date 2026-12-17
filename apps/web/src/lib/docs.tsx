@@ -1,4 +1,4 @@
-import { createAsync, query, useLocation } from '@solidjs/router';
+import { createAsync, query } from '@solidjs/router';
 import { HttpStatusCode } from '@solidjs/start';
 import { createEffect, createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch, untrack } from 'solid-js';
 import { useCookieConsent } from '@/components/cookie-consent';
@@ -79,7 +79,6 @@ export function ArticleBridge(props: { canonical: string; noindex: boolean }) {
 
 export function Doc(props: { name: string; legacyDocs?: boolean; index?: boolean }) {
   const consent = useCookieConsent();
-  const route = useLocation();
   const [interactive, setInteractive] = createSignal(false);
   const [feedback, setFeedback] = createSignal('');
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -117,7 +116,7 @@ export function Doc(props: { name: string; legacyDocs?: boolean; index?: boolean
     }
     void copyCode(event);
   }
-  const campaignSearch = createMemo(() => consent.carryCampaign() ? route.search : '');
+  const campaignSearch = createMemo(consent.campaignSearch);
   const doc = createAsync(() => loadDoc(props.name, props.legacyDocs), { deferStream: true });
   const article = createMemo(() => {
     const result = doc();

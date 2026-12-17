@@ -1,5 +1,5 @@
 import { A, useLocation } from '@solidjs/router';
-import { createContext, createEffect, createSignal, onCleanup, onMount, Show, useContext, type ParentProps } from 'solid-js';
+import { createContext, createEffect, createMemo, createSignal, onCleanup, onMount, Show, useContext, type ParentProps } from 'solid-js';
 import { getRequestEvent } from 'solid-js/web';
 import { ids } from '@sylphx/sdk';
 import { createSignalBrowser, resolveEffectiveConsent, type SignalConsent } from '@sylphx/sdk/signal';
@@ -14,7 +14,7 @@ import { parseSignupSignal, signupCookie, type SignupSignal } from '@/lib/signup
 
 type SignalBrowser = ReturnType<typeof createSignalBrowser<true>>;
 const CookieContext = createContext<{
-  carryCampaign: () => boolean;
+  campaignSearch: () => string;
   purchaseAds: () => ReturnType<typeof configureGoogleAds>;
   open: (from: HTMLButtonElement) => void;
   checkoutTouch: () => unknown;
@@ -201,16 +201,36 @@ export function CookieConsent(props: ParentProps) {
     trigger?.focus();
     trigger = undefined;
   }
+  // Render the same UTM-only hrefs on the server and during hydration. Once
+  // mounted, browser privacy signals and the explicit SDK choice take over.
+  const rejected = (() => {
+    try {
+      const cookies = import.meta.env.SSR ? getRequestEvent()?.request.headers.get('cookie') ?? '' : document.cookie;
+      return cookies.split(';').some(value => value.trim() === consentKey + '=reject');
+    } catch { return true; }
+  })();
+  const campaignSearch = createMemo(() => {
+    changed();
+    if (gpc()) return '';
+    const signal = browser();
+    if (signal && hasChoice()) {
+      const consent = signal.getConsent();
+      if (consent.analytics_storage !== 'granted') return '';
+      if (fullAdConsent(consent)) return route.search;
+    } else if (rejected) return '';
+    // Anonymous navigation is URL-only. Never restore click IDs on a later grant.
+    const labels = new URLSearchParams();
+    for (const [key, value] of new URLSearchParams(route.search)) {
+      if (key.startsWith('utm_')) labels.append(key, value);
+    }
+    return labels.toString();
+  });
   const context = {
     purchaseAds() {
       changed();
       return hasChoice() && fullAdConsent(browser()?.getConsent(), gpc()) ? ads() : undefined;
     },
-    carryCampaign() {
-      const signal = browser();
-      changed();
-      return !!signal && hasChoice() && fullAdConsent(signal.getConsent(), gpc());
-    },
+    campaignSearch,
     open(from: HTMLButtonElement) {
       trigger = from;
       setManual(true);

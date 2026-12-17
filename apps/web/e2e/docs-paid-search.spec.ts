@@ -13,8 +13,8 @@ for (const { gclid, path, surface, proof } of landings) {
     const errors: string[] = [];
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     page.on('pageerror', error => errors.push(error.message));
-    const campaign = { gclid, gbraid:'Good_A', wbraid:'Good_B', utm_source:'google', utm_medium:'cpc', utm_campaign:'PDF & video' };
-    const incoming = new URLSearchParams({ ...campaign, entry_surface:'cli_pdf', email:'do-not-forward@example.invalid', utm_content:'bad\u0000value' });
+    const campaign = { utm_source:'google', utm_medium:'cpc', utm_campaign:'PDF & video' };
+    const incoming = new URLSearchParams({ gclid, gbraid:'Good_A', wbraid:'Good_B', ...campaign, entry_surface:'cli_pdf', email:'do-not-forward@example.invalid', utm_content:'bad\u0000value' });
     incoming.append('utm_term', 'duplicate-one');
     incoming.append('utm_term', 'duplicate-two');
     await page.route('**/cdn-cgi/trace', route => route.fulfill({ body: 'loc=DE\n' }));
@@ -29,7 +29,7 @@ for (const { gclid, path, surface, proof } of landings) {
     // Read the markup itself, not the async payload or a hydrated replacement.
     const html = (await response!.text()).match(/<article\b[^>]*\bclass="prose"[^>]*>[\s\S]*?<\/article>/)?.[0];
     expect(html).toContain('href="' + href.replaceAll('&', '&amp;') + '"');
-    expect(html).not.toMatch(/<script|do-not-forward|duplicate-one|bad%00value|8\.5\.5|utm_source=docs_/);
+    expect(html).not.toMatch(/<script|gclid=|gbraid=|wbraid=|do-not-forward|duplicate-one|bad%00value|8\.5\.5|utm_source=docs_/);
 
     const banner = page.getByRole('complementary', { name: 'Cookie settings' });
     await expect(banner.getByRole('button', { name: 'Allow analytics & ads' })).toBeEnabled();
@@ -47,7 +47,7 @@ for (const { gclid, path, surface, proof } of landings) {
     expect(nonPageLinks.length).toBeGreaterThan(0);
     for (const link of nonPageLinks) {
       const parameters = new URL(link).searchParams;
-      for (const key of Object.keys(campaign)) expect(parameters.has(key)).toBe(false);
+      for (const key of ['gclid', 'gbraid', 'wbraid', ...Object.keys(campaign)]) expect(parameters.has(key)).toBe(false);
     }
     expect(await page.evaluate(() => scrollY)).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);

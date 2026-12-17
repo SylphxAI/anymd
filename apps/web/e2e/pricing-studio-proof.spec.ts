@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { signalChoiceKey } from '../src/lib/consent';
 
 const fragment = '#studio-cite-heading';
-const campaign = 'gclid=fixture&utm_source=pricing&utm_campaign=PDF+Proof';
+const campaign = 'utm_source=pricing&utm_campaign=PDF+Proof';
+const landingCampaign = 'gclid=fixture&' + campaign;
 const locales = [
   { prefix: '', link: 'Inspect citation proof', reject: 'Reject optional', verified: 'Exact quote verified', disclosure: 'See the verified quote in sample.pdf', crop: 'Page 1 crop highlighting “Quarterly Field Report”' },
   { prefix: '/zh-TW', link: '查看引文座標', reject: '拒絕選用項目', verified: '引文已逐字核對', disclosure: '查看 sample.pdf 中已核對的引文', crop: '第 1 頁局部畫面，方框標示「Quarterly Field Report」' },
@@ -65,7 +66,7 @@ for (const { prefix, link, reject, verified, disclosure, crop } of locales) {
     page.on('console', message => { if (message.text().startsWith('CSP violation:')) unexpected.push(message.text()); });
     page.on('pageerror', error => unexpected.push(error.message));
 
-    const pricing = (await page.goto(prefix + '/pricing?' + campaign + '&sample=video&unrelated=drop-me'))!;
+    const pricing = (await page.goto(prefix + '/pricing?' + landingCampaign + '&sample=video&unrelated=drop-me'))!;
     expect(pricing.headers()['content-security-policy']).toMatch(/script-src [^;]*'nonce-[^']+'/);
     await expect(page.getByRole('button', { name: reject, exact: true })).toBeEnabled();
     await expectCleanLayout(page);

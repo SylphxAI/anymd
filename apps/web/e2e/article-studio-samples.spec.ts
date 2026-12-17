@@ -1,8 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signalChoiceKey } from '../src/lib/consent';
 
-const campaign = 'gclid=fixture&utm_source=organic-fixture&utm_medium=cpc&utm_campaign=PDF+Proof';
-const query = '?' + campaign + '&sample=video&entry_surface=cli_pdf&unrelated=drop-me';
+const campaign = 'utm_source=organic-fixture&utm_medium=cpc&utm_campaign=PDF+Proof';
+const landingCampaign = 'gclid=fixture&' + campaign;
+const query = '?' + landingCampaign + '&sample=video&entry_surface=cli_pdf&unrelated=drop-me';
 const fragment = '#studio-cite-heading';
 const citation = '/studio?sample=pdf&' + campaign + fragment;
 const links = [

@@ -105,27 +105,30 @@ test('analytics-only promotes the current route once, keeps all nine UTMs and se
   expect(JSON.stringify(bodies)).not.toMatch(/gclid|gbraid|wbraid|fbclid|DO_NOT_SEND|PRIVATE_FRAGMENT/);
 });
 
-test('full grant sends nine UTMs and four click IDs, then binds the verified checkout', async ({page, context, baseURL}) => {
+test('full grant sends nine UTMs and three Google click IDs but no Meta data, then binds the verified checkout', async ({page, context, baseURL}) => {
   const {events} = await isolate(page);
   await context.addCookies([{name:'anymd_session', value:fixtureLegacySession, url:baseURL!}]);
-  const checkout = 'chk-111111111111111111111111';
-  const bindings = await capture(page, binding, {
-    binding_id:'fixture', checkout_session_id:checkout, processor_session_id:null, expires_at:'2026-12-01T00:00:00Z',
-  });
+  const browserBindings = await capture(page, binding, {});
+  const {fbclid, ...googleIds} = clickIds;
   await page.route('https://checkout.stripe.com/**', route => route.fulfill({body:'Hosted checkout fixture'}));
   await page.goto('/pricing' + landing.slice(1));
   await page.getByRole('button', {name:'Allow analytics & ads'}).click();
-  await expect.poll(() => events('page_view').map(event => event.properties)).toEqual([{...utms, ...clickIds, path:'/pricing'}]);
+  await expect.poll(() => events('page_view').map(event => event.properties)).toEqual([{...utms, ...googleIds, path:'/pricing'}]);
+  const checkoutResponse = page.waitForResponse(response => response.url().endsWith('/api/anymd/checkout'));
   await page.getByRole('checkbox').check();
   await page.getByRole('button', {name:'Continue to secure checkout'}).click();
   await expect(page).toHaveURL(/^https:\/\/checkout\.stripe\.com/);
   // Signed-in Continue is the checkout stage, not a second Buy intent.
   expect(events('pricing_buy_clicked')).toEqual([]);
   const expectedLocation = 'https://anymd.sylphx.com/pricing?' + new URLSearchParams(utms);
-  expect(bindings.bodies).toEqual([{
+  expect(browserBindings.hits).toEqual([]);
+  const {checkoutIntent} = (await checkoutResponse).request().postDataJSON();
+  const checkout = 'chk-' + checkoutIntent.slice(8, 32);
+  const bindings = await page.request.get(origin + '/test/bindings?id=' + checkout);
+  expect(await bindings.json()).toEqual([{
     checkout_session_id:checkout, consent:{analytics_storage:'granted', ad_storage:'granted', ad_user_data:'granted', ad_personalization:'granted'},
-    ...Object.fromEntries(Object.entries(clickIds).filter(([key]) => key !== 'fbclid')),
-    fbc:expect.stringMatching(/^fb\.1\.\d+\.Click_4$/), page_location:expectedLocation,
+    ...googleIds, gclid_first_seen_at:expect.any(Number), gbraid_first_seen_at:expect.any(Number),
+    wbraid_first_seen_at:expect.any(Number), page_location:expectedLocation,
   }]);
 });
 
@@ -144,7 +147,7 @@ test('real checkout BFF batches are idempotent and strictly consent-gated; a Sig
         data:{currency:'USD', consent:true, analyticsGranted, checkoutIntent, entrySurface:'cli_pdf'},
       });
       expect(res.ok()).toBe(true);
-      expect(await res.json()).toMatchObject({url:expect.stringContaining('https://checkout.stripe.com/'), attribution:{checkoutSessionId:id}});
+      expect(await res.json()).toEqual({url:'https://checkout.stripe.com/c/pay/cs_test_Fixture123', gpc:gpc === '1'});
     };
     await run();
     if (replay) await run();
