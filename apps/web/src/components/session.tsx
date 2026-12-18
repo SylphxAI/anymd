@@ -1,3 +1,4 @@
+import { strings } from '@/lib/funnel-copy';
 import { CampaignLink } from '@/lib/attribution-link';
 import { useLocation } from '@solidjs/router';
 import { authRoute } from '@/lib/auth-route';
@@ -37,7 +38,7 @@ export function SessionAction() {
     const state = session();
     return state && state !== 'error' && state.user;
   };
-  return <Show when={signedIn()} fallback={<CampaignLink class="button sign-in-button" href={signInPath(locale()) + '?next=' + encodeURIComponent(signInReturnPath(route.pathname, route.search))}>{zh() ? '登入' : 'Sign in'}</CampaignLink>}>
+  return <Show when={signedIn()} fallback={<CampaignLink class="button sign-in-button" href={signInPath(locale()) + '?next=' + encodeURIComponent(signInReturnPath(route.pathname, route.search))}>{strings[locale()].signIn}</CampaignLink>}>
     <Show when={zh()} fallback={<CampaignLink href="/dashboard" class="button">Dashboard</CampaignLink>}>
       <details class="session-menu">
         <summary class="button sign-in-button">帳號</summary>

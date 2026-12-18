@@ -1,7 +1,7 @@
 import type { Question } from '@/components/search-details';
-import type { Locale } from './marketing-locale';
+import { expand, strings } from './funnel-copy';
 
-export const homeCopy = {
+const home = {
   en: {
     eyebrow: 'OPEN SOURCE · RUST · MCP', title: 'Documents in.', accent: 'Markdown out.',
     summary: 'Turn PDFs, Word files, web pages and audio into clean Markdown your agents can use. One local engine for the terminal and MCP clients.',
@@ -40,9 +40,16 @@ export const homeCopy = {
       { question: 'Anymd Pro 多了哪些功能？', answer: '在本機 CLI 或 MCP 伺服器使用 Pro，即可查證 PDF 引文出自哪一頁、哪個位置，或擷取影片影格作為佐證。' },
     ],
   },
-} satisfies Record<Locale, object>;
+};
+export const homeCopy = expand<typeof home.en>(home, t => ({
+  title:t.title, accent:t.accent, summary:t.summary, tryStudio:t.tryStudio, getPro:t.getPro, openStudio:t.openStudio,
+  workflow:'01 / ANYMD', workflowTitle:t.title, workflowAccent:t.accent, copied:t.copied,
+  steps:[[t.convert, t.summary], [t.offline, t.local], [t.verifySource, t.intro]],
+  questions:[{ question:t.how, answer:t.local }, { question:t.when, answer:t.intro }],
+  faq:t.faq, seePrice:t.getPro, proTitle:t.claim, proDetail:t.intro + ' ' + t.oneTime,
+}));
 
-export const pricingCopy = {
+const plans = {
   en: {
     title: 'Pricing', description: 'Compare free local Markdown conversion with Anymd Pro: one payment for PDF quote verification and exact video-frame citations.', eyebrow: 'PLANS / 01', heading: 'Open source first.',
     intro: 'Convert documents for free. Add Pro when you need to show exactly where a quote or video frame came from.',
@@ -111,4 +118,13 @@ export const pricingCopy = {
       },
     ],
   },
-} satisfies Record<Locale, { questions: readonly Question[] } & Record<string, unknown>>;
+} satisfies Record<'en' | 'zh-TW', { questions: readonly Question[] } & Record<string, unknown>>;
+
+export const pricingCopy = expand<typeof plans.en | typeof plans['zh-TW']>(plans, (t, lang) => ({
+  title:strings[lang].pricing, description:t.intro, eyebrow:strings[lang].pricing, heading:t.heading,
+  intro:t.intro, cancelled:t.cancelled, free:t.free, freeDetails:t.local, oneTime:t.oneTime,
+  claim:t.claim, claimPrice:(price: string) => price, diffPro:t.intro, diffFree:t.local, faq:t.faq,
+  questions:[{ question:t.activate, answer:t.instructions }, { question:t.how, answer:t.local }, { question:t.when, answer:t.intro }],
+  freeLabel:'MIT', proLabel:t.verifySource, install:'MCP / CLI',
+  costQuestion:t.cost, costAnswer:(price: string) => price + ' · ' + t.oneTime,
+}));

@@ -6,7 +6,7 @@ import MarkdownPreview, { MarkdownViewToggle, type MarkdownView } from './markdo
 import QuoteSearch from './quote-search';
 import type { ConversionSource } from '@/lib/analytics';
 import { CampaignLink } from '@/lib/attribution-link';
-import { translatedPaths, type Locale } from '@/lib/marketing-locale';
+import { type Locale } from '@/lib/marketing-locale';
 import { studioCopy, studioStats } from '@/lib/studio-copy';
 import type { SourceUnit } from '@/lib/studio-quote';
 import { CopyButton } from '../copy';
@@ -218,7 +218,7 @@ export default function DocumentStudio(props: { locale: Locale }) {
       <Show when={showNextStep() && outputReady()?.sourceKind === 'local_file' && outputReady()?.markdown.trim()}>
         <aside class="studio-next">
           <span>{t().afterExport}</span>
-          <CampaignLink class="inline-link" href={props.locale === 'zh-TW' ? translatedPaths['/pricing'] : '/pricing'}>{t().quoteSeePro}</CampaignLink>
+          <CampaignLink class="inline-link" href="/pricing">{t().quoteSeePro}</CampaignLink>
         </aside>
       </Show>
       <div role="status" classList={{ 'studio-empty': noSelectableText(), 'studio-pdf-partial': !!pdfTextNotice() && !noSelectableText() }}>

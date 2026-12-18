@@ -28,10 +28,10 @@ export function Pricing(props: { title?: string }) {
     return isCurrency(selected) ? selected : defaultCurrency;
   };
   const browserLocales = useBrowserLocales();
-  const locales = () => locale() === 'zh-TW' ? ['zh-TW'] : browserLocales();
+  const locales = () => locale() === 'en' ? browserLocales() : [locale()];
   const questions = () => [{ question: t().costQuestion, answer: t().costAnswer(formatPrice(proAmount(currency()), currency(), locales())) }, ...t().questions];
   return <section class="wrap page-shell pricing-page"><PageMeta title={props.title ?? t().title} canonical="/pricing" description={t().description} />
-    <StructuredData nodes={[softwareSchema(freeOffer(currency()), proOffer(currency(), path())), faqSchema(path(), questions())]} />
+    <StructuredData locale={locale()} nodes={[softwareSchema(freeOffer(currency()), proOffer(currency(), path())), faqSchema(path(), questions())]} />
     <header class="page-heading"><span class="eyebrow">{t().eyebrow}</span><h1>{t().heading}</h1><p>{t().intro}</p></header>
     {query.checkout === 'cancelled' && <p role="status" class="notice mb-5">{t().cancelled}</p>}
     {sessionId() && <p class="notice mb-5"><A class="inline-link" href={'/recover?session_id=' + encodeURIComponent(sessionId() ?? '')}>{t().recover}</A></p>}

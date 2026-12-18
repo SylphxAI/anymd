@@ -1,3 +1,4 @@
+import { strings } from '@/lib/funnel-copy';
 import { MetaProvider } from '@solidjs/meta';
 import { Router, useLocation } from '@solidjs/router';
 import { FileRoutes } from '@solidjs/start/router';
@@ -13,7 +14,7 @@ function Shell(props: ParentProps) {
   createEffect(() => { document.documentElement.lang = locale(); });
   return <MetaProvider><CookieConsent>
     <div class="marketing-shell" lang={locale()}>
-      <a class="skip-link" href="#main">{locale() === 'zh-TW' ? '跳到主要內容' : 'Skip to content'}</a>
+      <a class="skip-link" href="#main">{strings[locale()].skip}</a>
       <Header />
       <main id="main"><Suspense>{props.children}</Suspense></main>
       <Footer />

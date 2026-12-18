@@ -11,7 +11,7 @@ export function Studio(props: { title?: string }) {
   const t = () => studioCopy[locale()];
   return <section class="wrap page-shell studio-page">
     <PageMeta title={props.title ?? t().title} canonical="/studio" description={t().description} />
-    <StructuredData nodes={[studioSchema(localizedPath('/studio', locale()), locale(), t().title, t().description)]} />
+    <StructuredData locale={locale()} nodes={[studioSchema(localizedPath('/studio', locale()), locale(), t().title, t().description)]} />
     <header class="page-heading"><span class="eyebrow">{t().eyebrow}</span><h1>{t().heading}</h1><p>{t().intro}</p></header>
     <DocumentStudio locale={locale()} />
   </section>;

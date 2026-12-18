@@ -1,3 +1,4 @@
+import { locales } from '../src/lib/locale-registry';
 import { readFile } from 'node:fs/promises';
 import { test } from './fixture-test';
 import { expect } from '@playwright/test';
@@ -32,7 +33,7 @@ test.describe('crawler-visible locale metadata', () => {
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
       const rawHead = html.match(/<head(?:\s[^>]*)?>([\s\S]*?)<\/head>/)?.[1] ?? '';
       expect(rawHead.match(/rel="canonical"/g), route).toHaveLength(1);
-      const alternates = [['en', origin + en], ...(tw ? [['zh-TW', origin + tw]] : []), ['x-default', origin + en]];
+      const alternates = [['en', origin + en], ...(tw || en.startsWith('/docs') ? locales.slice(1).map(lang => [lang, origin + '/' + lang + (en === '/' ? '' : en)]) : []), ['x-default', origin + en]];
       expect(rawHead.match(/hreflang=/g), route).toHaveLength(alternates.length);
       await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', origin + canonical);
       expect(await page.locator('head link[rel="alternate"][hreflang]').evaluateAll(nodes =>
@@ -68,7 +69,7 @@ test('switches languages and shows priced plans and readable examples at this vi
     ['/', 'Try Studio Free', 'Open Studio', 'Conversion examples', 'Video frame', 'Frame citation'],
     ['/zh-TW', '免費試用轉檔工作室', '開啟轉檔工作室', '轉換範例', '影片影格', '影格引用'],
   ] as const) {
-    if (path === '/zh-TW') await page.getByRole('link', { name: '繁體中文', exact: true }).click();
+    if (path === '/zh-TW') { await page.locator('.language-switch').click(); await page.getByRole('link', { name: '繁體中文', exact: true }).click(); }
     await expect(page).toHaveURL(path);
     await expect(page.locator('html')).toHaveAttribute('lang', path === '/' ? 'en' : 'zh-TW');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -107,6 +108,7 @@ test('switches languages and shows priced plans and readable examples at this vi
   await expect(currency.locator('option[value=TWD]')).toHaveText('TWD · NT$959');
   await currency.selectOption('TWD');
   await expect(page.getByText('NT$959', { exact: true })).toBeVisible();
+  await page.locator('.language-switch').click();
   await page.getByRole('link', { name: 'English', exact: true }).click();
   await expect(page).toHaveURL('/pricing?entry_surface=home_hero&currency=TWD');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');

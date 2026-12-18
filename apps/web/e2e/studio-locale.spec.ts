@@ -70,6 +70,7 @@ test('Studio switches both ways and carries permitted campaign fields into local
   const landingCampaign = 'gclid=fixture&' + campaign;
   await page.goto('/zh-Hant/studio?' + landingCampaign + '&unrelated=do-not-forward#studio-cite-heading');
   await expect(page).toHaveURL(tw + '?' + landingCampaign + '&unrelated=do-not-forward#studio-cite-heading');
+  await page.locator('.language-switch').click();
   const english = page.getByRole('link', { name: 'English', exact: true });
   const optIn = page.getByRole('button', { name: '允許分析與廣告', exact: true });
   await expect(optIn).toBeEnabled();
@@ -77,6 +78,7 @@ test('Studio switches both ways and carries permitted campaign fields into local
   await english.click();
   await expect(page).toHaveURL('/studio?' + campaign);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Document Studio.');
+  await page.locator('.language-switch').click();
   await page.getByRole('link', { name: '繁體中文', exact: true }).click();
   await expect(page).toHaveURL(tw + '?' + campaign);
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-TW');

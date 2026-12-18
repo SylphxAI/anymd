@@ -3,27 +3,26 @@ import { isCurrency } from './catalog';
 import { checkoutSurface } from './funnel';
 import { safeNext } from './safe-next';
 
-export const locales = ['en', 'zh-TW'] as const;
-export type Locale = (typeof locales)[number];
-export const translatedPaths = { '/': '/zh-TW', '/pricing': '/zh-TW/pricing', '/studio': '/zh-TW/studio', '/sign-in': '/zh-TW/sign-in' } as const;
-type TranslatedPath = keyof typeof translatedPaths;
-const isTranslated = (path: string): path is TranslatedPath => Object.hasOwn(translatedPaths, path);
+import { basePath, localeFromPath, locales, type Locale } from './locale-registry';
+export { localeFromPath, locales, type Locale };
 
-// Head links describe equivalent, indexable content, not request-specific
-// currency, campaign or recovery parameters.
+const isTranslated = (path: string) => ['/', '/pricing', '/studio', '/sign-in'].includes(path) || /^\/docs(?:\/|$)/.test(path);
+
 export function normalizedPath(path: string) {
-  return '/' + (path.split(/[?#]/, 1)[0] ?? '').split('/').filter(Boolean).join('/');
-}
-
-export function localeFromPath(path: string): Locale {
-  const clean = normalizedPath(path);
-  const [, prefix, ...parts] = clean.split('/');
-  return /^(?:zh-tw|zh-hant)$/i.test(prefix ?? '') && isTranslated('/' + parts.join('/')) ? 'zh-TW' : 'en';
+  return '/' + path.split(/[?#]/, 1)[0].split('/').filter(Boolean).join('/');
 }
 
 export function localizedPath(path: string, locale: Locale) {
-  const clean = normalizedPath(path).replace(/^\/(?:zh-tw|zh-hant)(?=\/|$)/i, '') || '/';
-  return locale === 'zh-TW' && isTranslated(clean) ? translatedPaths[clean] : clean;
+  const clean = basePath(path);
+  return locale !== 'en' && isTranslated(clean) ? '/' + locale + (clean === '/' ? '' : clean) : clean;
+}
+
+// Only decorate unprefixed site links. Explicit switches (including to English)
+// and external URLs must keep their own destination.
+export function localHref(href: string, locale: Locale) {
+  if (!href.startsWith('/') || href.startsWith('//') || localeFromPath(href) !== 'en') return href;
+  const path = href.split(/[?#]/, 1)[0];
+  return isTranslated(path) ? localizedPath(path, locale) + href.slice(path.length) : href;
 }
 
 export function pageLinks(path: string, locale: Locale) {
@@ -40,7 +39,7 @@ export function pageLinks(path: string, locale: Locale) {
 export function languageSwitchTarget(path: string, locale: Locale) {
   const en = localizedPath(path, 'en');
   const page = en === '/pro' ? '/pricing' : en;
-  return isTranslated(page) ? (locale === 'zh-TW' ? translatedPaths[page] : page) : undefined;
+  return isTranslated(page) ? localizedPath(page, locale) : undefined;
 }
 
 function pricingQuery(pathname: string, search: string, includeDefaultSurface = false) {
@@ -57,13 +56,16 @@ export function pricingSwitchQuery(search: string) {
 }
 
 export function signInPath(locale: Locale) {
-  return locale === 'zh-TW' ? translatedPaths['/sign-in'] : '/sign-in' as const;
+  return localizedPath('/sign-in', locale);
 }
 
-export function languageSwitchQuery(pathname: string, search: string) {
+export function languageSwitchQuery(pathname: string, search: string, locale = localeFromPath(pathname)) {
   const target = languageSwitchTarget(pathname, 'en');
   if (target === '/sign-in' && new URLSearchParams(search).has('next')) {
-    return 'next=' + encodeURIComponent(signInReturnPath(pathname, search));
+    const next = signInReturnPath(pathname, search);
+    const page = basePath(next);
+    const suffix = next.slice(next.split(/[?#]/, 1)[0].length);
+    return 'next=' + encodeURIComponent(isTranslated(page) ? localizedPath(page, locale) + suffix : next);
   }
   return target === '/pricing' ? pricingSwitchQuery(search) : '';
 }
@@ -72,7 +74,7 @@ export function pricingReturnPath(pathname: string, search: string) {
   const locale = localeFromPath(pathname);
   const path = localizedPath('/pricing', locale);
   // Auth recognizes the localized return as a pricing signup via this surface.
-  const query = pricingQuery(pathname, search, locale === 'zh-TW');
+  const query = pricingQuery(pathname, search, locale !== 'en');
   return query ? path + '?' + query : path;
 }
 

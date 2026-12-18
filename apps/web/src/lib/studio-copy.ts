@@ -1,6 +1,7 @@
+import { expand } from './funnel-copy';
 import type { Locale } from './marketing-locale';
 
-export const studioCopy = {
+const studio = {
   en: {
     title: 'Document Studio', heading: 'Document Studio.', eyebrow: 'WORKBENCH / LOCAL',
     description: 'Convert a PDF or document to Markdown in your browser. Files stay on your device.',
@@ -97,7 +98,15 @@ export const studioCopy = {
       footnote: '本機 CLI 和 MCP 伺服器也能核對你自己的 PDF 引文，並擷取影片影格及其 SHA-256 雜湊值。',
     },
   },
-} satisfies Record<Locale, unknown>;
+};
+export const studioCopy = expand<typeof studio.en>(studio, t => ({
+  title:t.workbench, heading:t.workbench, eyebrow:'RUST / WASM', description:t.local, intro:t.local, bar:t.workbench,
+  private:t.private, open:t.open, sampleDoc:t.sampleDoc, samplePdf:'PDF', sampleVideo:t.sampleVideo, drop:t.drop,
+  formats:'PDF · Office · HTML · EPUB · 32 MB', preview:t.preview, copyMarkdown:t.copyMarkdown, download:t.download,
+  copied:t.copied, timeoutError:t.timeoutError, sizeError:t.sizeError, startError:t.startError,
+  readError:t.readError, openError:t.readError, quoteSeePro:t.getPro,
+  proof:{ ...studio.en.proof, heading:t.claim, upgrade:(price: string) => t.getPro + ' — ' + price },
+}));
 
 function zhSourceLabel(label: string) {
   if (label === 'document') return '文件';

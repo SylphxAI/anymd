@@ -415,3 +415,9 @@ html { scroll-padding-bottom:var(--cookie-space, 0px); }
 #app:has(.cookie-panel) .studio-page .cite-preview-intro { row-gap:6px; }
 #app:has(.cookie-panel) .studio-page .studio-label { padding-block:4px; }
 #app:has(.cookie-panel) .studio-page .page-heading { margin-bottom:clamp(6px, 100dvh - var(--cookie-space, 5rem) - 48rem, 24px); }
+
+.locale-picker { position:relative; }
+.locale-picker summary { cursor:pointer; list-style:none; }
+.locale-options { position:absolute; z-index:5; right:0; top:100%; min-width:11rem; max-height:60dvh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; }
+.locale-options a { display:block; padding:10px 14px; }
+.locale-options a:hover, .locale-options [aria-current] { background:var(--soft); color:var(--accent); }

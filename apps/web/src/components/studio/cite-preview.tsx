@@ -1,6 +1,6 @@
 import { CampaignLink } from '@/lib/attribution-link';
 import { defaultCurrency, formatPrice, proAmount } from '@/lib/catalog';
-import { translatedPaths, type Locale } from '@/lib/marketing-locale';
+import { type Locale } from '@/lib/marketing-locale';
 import { studioCopy } from '@/lib/studio-copy';
 import { useLocation } from '@solidjs/router';
 import { ArrowRight, ScanLine, ShieldCheck } from 'lucide-solid';
@@ -34,7 +34,7 @@ export default function CitePreview(props: { locale: Locale }) {
           <span class="eyebrow"><ScanLine size={16} aria-hidden="true" /> {t().eyebrow}</span>
           <h2 ref={heading} id={citeHeadingId} tabIndex={-1}>{t().heading}</h2>
         </div>
-        <CampaignLink class="button button-primary" href={(props.locale === 'zh-TW' ? translatedPaths['/pricing'] : '/pricing') + '?entry_surface=studio_cite_preview'} onClick={() => consent.trackBehavioral('pro_cta_clicked', surface)}>{t().upgrade(price())} <ArrowRight size={16} aria-hidden="true" /></CampaignLink>
+        <CampaignLink class="button button-primary" href="/pricing?entry_surface=studio_cite_preview" onClick={() => consent.trackBehavioral('pro_cta_clicked', surface)}>{t().upgrade(price())} <ArrowRight size={16} aria-hidden="true" /></CampaignLink>
       </div>
       <p class="muted">{t().helpStart}<code>cite_check</code>{t().helpEnd}</p>
       <details id={citeProofId} class="cite-preview-details" ref={details}>

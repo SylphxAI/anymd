@@ -1,3 +1,4 @@
+import { localeFromPath, signInPath } from '@/lib/marketing-locale';
 import { getCookie, setCookie } from '@solidjs/start/http';
 import { createSylphxAuthHandler } from '@sylphx/auth';
 import type { EntryConfig } from '@sylphx/auth/client';
@@ -32,7 +33,7 @@ export async function handleAuth(request: Request, config: Config) {
     sessionSecret: config.sk,
     legacyCookies: legacySessionCookies,
     routePrefix: authRoute,
-    loginPath: '/sign-in',
+    loginPath: signInPath(localeFromPath(safeNext(new URL(request.url).searchParams.get('next')))),
     defaultReturnTo: '/dashboard',
     allowReturnTo: path => safeNext(path) === path,
     trustSylphxEdge: true,

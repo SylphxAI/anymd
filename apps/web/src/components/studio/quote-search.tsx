@@ -1,6 +1,6 @@
 import { CampaignLink } from '@/lib/attribution-link';
 import type { ConversionSource } from '@/lib/analytics';
-import { translatedPaths, type Locale } from '@/lib/marketing-locale';
+import { type Locale } from '@/lib/marketing-locale';
 import { studioCopy } from '@/lib/studio-copy';
 import { findQuoteMatches, normalizeQuote, type QuoteMatch, type SourceUnit } from '@/lib/studio-quote';
 import { ArrowRight, Check } from 'lucide-solid';
@@ -73,7 +73,7 @@ export default function QuoteSearch(props: {
               <a class="inline-link" href={'#' + citeHeadingId} onClick={event => {
                 if (revealProof() && event.isTrusted) consent.trackBehavioral('paywall_view', {entry_surface:'studio_cite_preview'});
               }}>{t().quoteSeeProof}</a>
-              <CampaignLink class="inline-link" href={(props.locale === 'zh-TW' ? translatedPaths['/pricing'] : '/pricing') + '?entry_surface=' + surface.entry_surface}
+              <CampaignLink class="inline-link" href={'/pricing?entry_surface=' + surface.entry_surface}
                 onClick={() => consent.trackBehavioral('pro_cta_clicked', surface)}>{t().quoteSeePro}</CampaignLink>
             </div>
           </aside>

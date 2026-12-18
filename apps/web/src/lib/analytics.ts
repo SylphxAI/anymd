@@ -14,7 +14,12 @@ const allowedSections = new Set(['studio', 'docs', 'vs', 'pro', 'pricing', 'priv
 
 export function analyticsPath(pathname: string) {
   // Only known translated routes are allowed, not every child of a locale.
-  if (localeFromPath(pathname) === 'zh-TW') return localizedPath(pathname, 'zh-TW');
+  const locale = localeFromPath(pathname);
+  if (locale !== 'en') {
+    const page = localizedPath(pathname, 'en');
+    if (page.startsWith('/docs/')) return localizedPath('/docs', locale);
+    return ['/', '/pricing', '/docs', '/studio', '/sign-in'].includes(page) ? localizedPath(page, locale) : '/other';
+  }
   const path = pathname.split(/[?#]/, 1)[0];
   const section = path.split('/')[1];
   return path === '/' ? '/' : allowedSections.has(section) ? '/' + section : '/other';
@@ -28,7 +33,7 @@ export function pageLocation(pathname: string) {
 
 export function isPricingPage(pathname: string) {
   const path = pathname.split(/[?#]/, 1)[0].replace(/\/$/, '');
-  return path === '/pricing' || path === '/pro' || analyticsPath(path) === '/zh-TW/pricing';
+  return path === '/pricing' || path === '/pro' || localizedPath(path, 'en') === '/pricing';
 }
 
 function google() { return window as GoogleWindow; }

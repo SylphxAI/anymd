@@ -10,7 +10,7 @@ import { Faq, StructuredData, faqSchema, softwareSchema, freeOffer, proOffer } f
 import { useBrowserLocales } from '@/lib/browser-locales';
 import { defaultCurrency, formatPrice, proAmount } from '@/lib/catalog';
 import { homeCopy } from '@/lib/marketing-copy';
-import { localeFromPath, localizedPath, translatedPaths } from '@/lib/marketing-locale';
+import { localeFromPath, localizedPath } from '@/lib/marketing-locale';
 
 const npmSetup = 'npx -y @sylphx/anymd setup';
 const pipInstall = 'pip install anymd';
@@ -21,18 +21,18 @@ export default function Home() {
   const consent = useCookieConsent();
   const locale = () => localeFromPath(route.pathname);
   const t = () => homeCopy[locale()];
-  const pricing = (): '/pricing' | '/zh-TW/pricing' => locale() === 'zh-TW' ? '/zh-TW/pricing' : '/pricing';
+  const pricing = () => localizedPath('/pricing', locale());
   const browserLocales = useBrowserLocales();
-  const price = () => formatPrice(proAmount(defaultCurrency), defaultCurrency, locale() === 'zh-TW' ? 'zh-TW' : browserLocales());
+  const price = () => formatPrice(proAmount(defaultCurrency), defaultCurrency, locale() === 'en' ? browserLocales() : locale());
   return <>
     <PageMeta canonical="/" />
-    <StructuredData nodes={[softwareSchema(freeOffer(), proOffer(defaultCurrency, pricing())), faqSchema(localizedPath('/', locale()), t().questions)]} />
+    <StructuredData locale={locale()} nodes={[softwareSchema(freeOffer(), proOffer(defaultCurrency, pricing())), faqSchema(localizedPath('/', locale()), t().questions)]} />
     <section class="hero wrap">
       <div class="hero-copy">
         <div class="eyebrow"><span class="status-dot" /> {t().eyebrow}</div>
         <h1>{t().title}<br/><em>{t().accent}</em></h1>
         <p class="hero-summary">{t().summary}</p>
-        <div class="hero-actions"><CampaignLink href={locale() === 'zh-TW' ? translatedPaths['/studio'] : '/studio'} class="button button-primary">{t().tryStudio} <ArrowRight size={16} /></CampaignLink><CampaignLink href={pricing() + '?entry_surface=home_hero'} class="button" onClick={() => consent.trackBehavioral('pro_cta_clicked', {entry_surface:'home_hero'})}>{t().getPro} — {price()}</CampaignLink></div>
+        <div class="hero-actions"><CampaignLink href="/studio" class="button button-primary">{t().tryStudio} <ArrowRight size={16} /></CampaignLink><CampaignLink href={pricing() + '?entry_surface=home_hero'} class="button" onClick={() => consent.trackBehavioral('pro_cta_clicked', {entry_surface:'home_hero'})}>{t().getPro} — {price()}</CampaignLink></div>
         <div class="hero-install" role="group" aria-label={t().install}>
           <div class="install-line">
             <code><span aria-hidden="true">$ </span>{npmSetup}</code>
@@ -46,7 +46,7 @@ export default function Home() {
         </div>
       </div>
       <div class="hero-preview">
-        <CampaignLink href={locale() === 'zh-TW' ? translatedPaths['/studio'] : '/studio'} class="preview-link">{t().openStudio} <ArrowRight size={15} /></CampaignLink>
+        <CampaignLink href="/studio" class="preview-link">{t().openStudio} <ArrowRight size={15} /></CampaignLink>
         <HomeConversionDemo locale={locale()} />
       </div>
     </section>

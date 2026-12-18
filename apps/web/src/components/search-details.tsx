@@ -1,3 +1,4 @@
+import { type Locale, localHref } from '@/lib/marketing-locale';
 import { For } from 'solid-js';
 import { canonicalOrigin } from '@/lib/app-origin';
 import { CampaignLink } from '@/lib/attribution-link';
@@ -87,8 +88,17 @@ export function faqSchema(path: string, questions: readonly Question[]) {
   };
 }
 
-export function StructuredData(props: { nodes: object[] }) {
-  const json = () => JSON.stringify({ '@context': 'https://schema.org', '@graph': props.nodes }).replace(/</g, '\\u003c');
+export function StructuredData(props: { nodes: object[]; locale?: Locale }) {
+  const locale = () => props.locale ?? "en";
+  const json = () => JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': props.locale ? props.nodes.map(node => ({ ...node, inLanguage:locale() })) : props.nodes,
+  }, (key, value) => {
+    if ((key === 'url' || key === '@id') && typeof value === 'string' && value.startsWith(canonicalOrigin + '/')) {
+      return canonicalOrigin + localHref(value.slice(canonicalOrigin.length), locale());
+    }
+    return value;
+  }).replace(/</g, '\\u003c');
   return <script type="application/ld+json" innerHTML={json()} />;
 }
 

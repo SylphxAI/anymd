@@ -1,3 +1,4 @@
+import { localeFromPath, signInPath } from '@/lib/marketing-locale';
 import type { APIEvent } from '@solidjs/start/server';
 import { authConfig, session } from '@/lib/auth';
 import { entryOptions, handleAuth, noEntry } from '@/lib/auth-handler';
@@ -24,7 +25,7 @@ async function auth({request}: APIEvent) {
       const response = config && await handleAuth(request, config);
       if (response && response.status === 303) return response;
       const next = safeNext(url.searchParams.get('next'));
-      return redirect('/sign-in?' + new URLSearchParams({error:config ? 'method_unavailable' : 'auth_unconfigured', next}));
+      return redirect(signInPath(localeFromPath(next)) + '?' + new URLSearchParams({error:config ? 'method_unavailable' : 'auth_unconfigured', next}));
     }
     return config ? await handleAuth(request, config) : json({error:'auth_unconfigured'}, 503);
   } catch (err) { return failure(err); }

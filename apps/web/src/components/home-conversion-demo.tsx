@@ -1,6 +1,6 @@
 import { CampaignLink } from '@/lib/attribution-link';
 import { homeDemoCopy, homeDemoExamples, type HomeDemoExample } from '@/lib/home-demo-copy';
-import { translatedPaths, type Locale } from '@/lib/marketing-locale';
+import { type Locale } from '@/lib/marketing-locale';
 import { ArrowRight, Braces, Check, Clapperboard, Copy, Files, FileText } from 'lucide-solid';
 import { createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
 import { useCookieConsent } from './cookie-consent';
@@ -107,7 +107,7 @@ export function HomeConversionDemo(props: { locale: Locale; copySurface?: 'home_
                   <code>{example().file}</code>
                   <Show when={key === 'video'}><span class="home-conversion-demo-pro">{labels().nativePro}</span></Show>
                 </div>
-                <CampaignLink class="button home-conversion-demo-link" href={(props.locale === 'zh-TW' ? translatedPaths['/studio'] + '?sample=' : '/studio?sample=') + key}>
+                <CampaignLink class="button home-conversion-demo-link" href={'/studio?sample=' + key}>
                   <span>{example().trySample}</span><ArrowRight size={14} aria-hidden="true" />
                 </CampaignLink>
               </div>

@@ -88,10 +88,12 @@ test('pricing language switch keeps both allowlisted values and strips unknown o
     ['?entry_surface=home_hero&entry_surface=task_check_pdf_citation&currency=HKD&currency=USD', ''],
   ]) {
     await page.goto('/pricing' + incoming);
+    await page.locator('.language-switch').click();
     const zh = page.getByRole('link', {name:'繁體中文', exact:true});
     await expect(zh).toHaveAttribute('href', '/zh-TW/pricing' + retained);
     await zh.click();
     await expect(page).toHaveURL('/zh-TW/pricing' + retained);
+    await page.locator('.language-switch').click();
     const en = page.getByRole('link', {name:'English', exact:true});
     await expect(en).toHaveAttribute('href', '/pricing' + retained);
     await en.click();

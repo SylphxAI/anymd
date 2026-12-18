@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { languageSwitchTarget, localeFromPath, pageLinks, pricingReturnPath, pricingSwitchQuery, signInReturnPath } from './marketing-locale';
+import { locales, localizedPath, languageSwitchQuery, languageSwitchTarget, localeFromPath, pageLinks, pricingReturnPath, pricingSwitchQuery, signInReturnPath } from './marketing-locale';
 
 const origin = 'https://anymd.sylphx.com';
 
@@ -21,8 +21,7 @@ for (const [path, locale, en, tw] of [
     assert.deepEqual(pageLinks(path, locale), {
       canonical: origin + (locale === 'en' ? en : tw),
       alternates: [
-        { lang: 'en', href: origin + en },
-        { lang: 'zh-TW', href: origin + tw },
+        ...locales.map(lang => ({ lang, href:origin + localizedPath(en, lang) })),
         { lang: 'x-default', href: origin + en },
       ],
     });
@@ -56,13 +55,18 @@ test('non-pricing header returns stay unchanged, including the legacy Pro page',
   assert.equal(pricingReturnPath('/pro', ''), '/pricing?entry_surface=pro');
 });
 
-test('does not advertise untranslated docs or invent a switch target', () => {
-  assert.equal(localeFromPath('/zh-TW/docs'), 'en');
+test('all funnel locales round trip docs, checkout and safe sign-in targets', () => {
   assert.equal(localeFromPath('/zh-TW-foo'), 'en');
-  assert.deepEqual(pageLinks('/docs//cli/#install', 'zh-TW'), {
-    canonical: origin + '/docs/cli',
-    alternates: [{ lang: 'en', href: origin + '/docs/cli' }, { lang: 'x-default', href: origin + '/docs/cli' }],
-  });
-  assert.equal(languageSwitchTarget('/docs', 'zh-TW'), undefined);
   assert.equal(languageSwitchTarget('/pro', 'zh-TW'), '/zh-TW/pricing');
+  for (const locale of locales) {
+    const prefix = locale === 'en' ? '' : '/' + locale;
+    for (const page of ['/docs', '/docs/cli', '/studio', '/pricing', '/sign-in']) {
+      assert.equal(localeFromPath(prefix + page), locale);
+      assert.equal(languageSwitchTarget('/zh-TW' + page, locale), prefix + page);
+      assert.equal(pageLinks(page, locale).canonical, origin + prefix + page);
+    }
+    assert.equal(languageSwitchQuery('/sign-in', '?next=%2Fpricing%3Fcurrency%3DHKD', locale),
+      'next=' + encodeURIComponent(prefix + '/pricing?currency=HKD'));
+    assert.equal(signInReturnPath('/sign-in', '?next=' + encodeURIComponent(prefix + '/sign-in')), '/dashboard');
+  }
 });

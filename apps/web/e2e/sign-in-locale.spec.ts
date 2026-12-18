@@ -6,7 +6,7 @@ const paths = {
 } as const;
 
 for (const locale of ['en', 'zh-TW'] as const) {
-  test(locale + ' pricing lands on sign-in and switches language without altering the continuation', async ({ page, request }) => {
+  test(locale + ' pricing lands on sign-in and switches language while preserving the checkout selection', async ({ page, request }) => {
     const entry = paths[locale];
     const other = locale === 'en' ? 'zh-TW' : 'en';
     const query = '?entry_surface=home_hero&currency=TWD';
@@ -17,16 +17,18 @@ for (const locale of ['en', 'zh-TW'] as const) {
     await cta.click();
     for (const [step, lang] of [locale, other, locale].entries()) {
       const target = paths[lang];
-      await expect(page).toHaveURL(target.signIn + suffix);
+      const continuation = '?next=' + encodeURIComponent(target.pricing + query);
+      await expect(page).toHaveURL(target.signIn + continuation);
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
       await expect(page.getByRole('heading', { name: target.heading })).toBeVisible();
-      await expect(page.getByRole('link', { name: target.google, exact: true })).toHaveAttribute('href', '/api/auth/google' + suffix);
+      await expect(page.getByRole('link', { name: target.google, exact: true })).toHaveAttribute('href', '/api/auth/google' + continuation);
       await expect(page.getByRole('textbox', { name: target.email, exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: target.privacy, exact: true })).toHaveAttribute('href', '/legal/privacy');
       await expect(page.getByRole('link', { name: target.terms, exact: true })).toHaveAttribute('href', '/legal/terms');
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+      await page.locator('.language-switch').click();
       const switcher = page.getByRole('link', { name: target.switch, exact: true });
-      await expect(switcher).toHaveAttribute('href', paths[lang === locale ? other : locale].signIn + suffix);
+      await expect(switcher).toHaveAttribute('href', paths[lang === locale ? other : locale].signIn + '?next=' + encodeURIComponent(paths[lang === locale ? other : locale].pricing + query));
       if (step < 2) await switcher.click();
     }
     const response = await request.get(entry.signIn + suffix, { maxRedirects: 0 });
@@ -49,6 +51,7 @@ test('localized sign-in renders app and SDK errors without forwarding unsafe nex
     await page.goto(path);
     await expect(page.getByRole('alert')).toContainText(error === 'invalid_code' ? '無法驗證這組驗證碼' : '登入已取消');
     await expect(page.getByRole('link', { name: '使用 Google 登入' })).toHaveAttribute('href', '/api/auth/google?next=%2Fdashboard');
+    await page.locator('.language-switch').click();
     await expect(page.getByRole('link', { name: 'English', exact: true })).toHaveAttribute('href', '/sign-in?next=%2Fdashboard');
   }
 });

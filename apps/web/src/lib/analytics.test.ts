@@ -91,7 +91,7 @@ test('Buy intent projection keeps only a commerce entry surface, currency and lo
   }
   const params = {entry_surface:'pricing', currency:'USD', locale:'en'};
   for (const invalid of [{entry_surface:''}, {entry_surface:'checkout'}, {entry_surface:'https://anymd.sylphx.com/pricing'},
-    {entry_surface:'PRICING'}, {currency:'XXX'}, {currency:'usd'}, {currency:undefined}, {locale:'fr'}, {locale:undefined}]) {
+    {entry_surface:'PRICING'}, {currency:'XXX'}, {currency:'usd'}, {currency:undefined}, {locale:'xx'}, {locale:undefined}]) {
     assert.equal(behavioralParameters(...(['pricing_buy_clicked', {...params, ...invalid}] as BehavioralEvent)), undefined);
   }
 });

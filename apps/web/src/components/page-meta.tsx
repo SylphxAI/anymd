@@ -1,3 +1,4 @@
+import { additionalCopy } from '@/lib/funnel-copy';
 import { Link, Meta, Title } from '@solidjs/meta';
 import { useLocation } from '@solidjs/router';
 import { For } from 'solid-js';
@@ -9,16 +10,19 @@ const defaultDescription = 'Anymd by Sylphx converts PDF, Office documents, web 
 
 export function PageMeta(props: { title?: string; canonical?: string; description?: string; robots?: string; referrer?: string }) {
   const route = useLocation();
+  const locale = () => localeFromPath(route.pathname);
+  const home = () => additionalCopy(locale());
   const zh = () => localeFromPath(route.pathname) === 'zh-TW';
   const links = () => props.canonical ? pageLinks(props.canonical, localeFromPath(route.pathname)) : undefined;
-  const title = () => props.title ? props.title + ' · Anymd' : zh() ? 'Anymd by Sylphx — 在本機把 PDF、Office 轉成 Markdown 的 CLI 與 MCP' : defaultTitle;
+  const title = () => props.title ? props.title + ' · Anymd' : zh() ? 'Anymd by Sylphx — 在本機把 PDF、Office 轉成 Markdown 的 CLI 與 MCP' : home() ? home()!.title + ' ' + home()!.accent + ' · Anymd' : defaultTitle;
   const description = () => props.description ?? (zh()
     ? 'Anymd 由 Sylphx 開發，在你的電腦上把 PDF、Office 文件、網頁和音訊轉成易讀的 Markdown。免費、MIT 授權的 CLI 與 MCP 伺服器，可整合到你的 AI 工具。'
-    : defaultDescription);
+    : home()?.summary ?? defaultDescription);
   return <>
     <Title>{title()}</Title>
     <Meta name="description" content={description()} />
     <Meta name="twitter:card" content="summary_large_image" />
+    <Meta property="og:locale" content={locale().split('-')[0] + '_' + new Intl.Locale(locale()).maximize().region} />
     <Meta property="og:type" content="website" />
     <Meta property="og:title" content={title()} />
     <Meta property="og:description" content={description()} />

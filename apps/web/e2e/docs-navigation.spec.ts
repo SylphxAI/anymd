@@ -35,7 +35,7 @@ for (const [entry, label, menu] of [
     await page.evaluate(() => Reflect.set(window, 'docsNavMarker', true));
     const response = page.waitForResponse(url => new URL(url.url()).pathname === '/api/docs');
     await page.locator('header').getByRole('link', {name:label, exact:true}).filter({visible:true}).click();
-    await expect(page).toHaveURL('/docs');
+    await expect(page).toHaveURL(entry === '/' ? '/docs' : '/zh-TW/docs');
     expect((await response).status()).toBe(200);
     const article = page.locator('article.prose');
     await expect(article.getByRole('heading', {name:'Getting started', exact:true})).toBeVisible();

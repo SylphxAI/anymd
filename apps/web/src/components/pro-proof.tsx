@@ -1,6 +1,5 @@
 import { ScanLine, ShieldCheck } from 'lucide-solid';
 import { CampaignLink } from '@/lib/attribution-link';
-import { translatedPaths } from '@/lib/marketing-locale';
 import { PdfQuoteCrop } from './studio/pdf-quote-crop';
 import proof from './studio/sample-cite-proof.json';
 import frame from './pro-demo-frame.png';
@@ -21,7 +20,7 @@ export function PdfQuoteEvidence(props: { zh: boolean }) {
 export function PdfQuoteEvidenceDetails(props: { zh: boolean }) {
   return <div class="pdf-evidence-more">
     <details class="proof-hash"><summary>PDF SHA-256</summary><code>{proof.sha256}</code></details>
-    <CampaignLink href={(props.zh ? translatedPaths['/studio'] : '/studio') + '?sample=pdf#studio-cite-heading'} class="inline-link">{props.zh ? '查看引文座標' : 'Inspect citation proof'}</CampaignLink>
+    <CampaignLink href="/studio?sample=pdf#studio-cite-heading" class="inline-link">{props.zh ? '查看引文座標' : 'Inspect citation proof'}</CampaignLink>
   </div>;
 }
 

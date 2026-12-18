@@ -1,4 +1,4 @@
-import type { Locale } from './marketing-locale';
+import { expand } from './funnel-copy';
 
 export const homeDemoExamples = ['pdf', 'document', 'video'] as const;
 export type HomeDemoExample = (typeof homeDemoExamples)[number];
@@ -17,7 +17,7 @@ type DemoCopy = {
 
 // Authored examples, not live output. Page and slide anchors mirror native read;
 // the frame citation summarizes the timestamps used in docs/tasks/extract-video-frame.md.
-export const homeDemoCopy: Record<Locale, DemoCopy> = {
+const demo: Record<'en' | 'zh-TW', DemoCopy> = {
   en: {
     title: 'Conversion examples',
     preview: 'Illustrative preview',
@@ -127,3 +127,5 @@ export const homeDemoCopy: Record<Locale, DemoCopy> = {
     },
   },
 };
+
+export const homeDemoCopy = expand(demo, t => ({ title:t.examples, preview:t.preview, copy:t.copyMarkdown }));

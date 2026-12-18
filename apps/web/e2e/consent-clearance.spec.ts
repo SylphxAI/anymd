@@ -1,6 +1,7 @@
+import { locales } from '../src/lib/locale-registry';
 import { expect, test } from '@playwright/test';
 
-for (const path of ['/studio', '/zh-TW/studio']) {
+for (const path of locales.map(lang => (lang === 'en' ? '' : '/' + lang) + '/studio')) {
   test(path + ' fresh consent leaves Studio and Pro reachable', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));

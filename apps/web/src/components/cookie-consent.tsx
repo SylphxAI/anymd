@@ -1,3 +1,4 @@
+import { strings } from '@/lib/funnel-copy';
 import { A, useLocation } from '@solidjs/router';
 import { createContext, createEffect, createMemo, createSignal, onCleanup, onMount, Show, useContext, type ParentProps } from 'solid-js';
 import { getRequestEvent } from 'solid-js/web';
@@ -56,6 +57,7 @@ function takeSignup() {
 
 export function CookieConsent(props: ParentProps) {
   const route = useLocation();
+  const t = () => strings[localeFromPath(route.pathname)];
   const zh = () => localeFromPath(route.pathname) === 'zh-TW';
   const [browser, setBrowser] = createSignal<SignalBrowser>();
   const [changed, setChanged] = createSignal(0);
@@ -280,14 +282,14 @@ export function CookieConsent(props: ParentProps) {
   return <CookieContext.Provider value={context}>{props.children}
     <Show when={visible()}>
       <aside ref={reserveSpace} class="cookie-panel" aria-labelledby="cookie-heading" onKeyDown={event => { if (manual() && event.key === 'Escape') close(); }}>
-        <div class="cookie-row"><div class="cookie-summary"><h2 id="cookie-heading">{zh() ? 'Cookie 設定' : 'Cookie settings'}</h2>
-          <p>{zh() ? '選用分析與廣告。' : 'Optional analytics & ads. '}<A href="/privacy" class="inline-link">{zh() ? '隱私權說明' : 'Privacy notice'}</A></p>
+        <div class="cookie-row"><div class="cookie-summary"><h2 id="cookie-heading">{t().cookies}</h2>
+          <p>{t().optional}<A href="/privacy" class="inline-link">{t().privacy}</A></p>
           {gpc() && <p>{zh() ? '已啟用全球隱私權控制（GPC）。選用追蹤維持關閉。' : 'Global Privacy Control is on. Optional tracking stays off.'}</p>}
         </div>
         <div class="cookie-actions">
-          <button ref={firstAction} class="button" type="button" disabled={!browser()} onClick={() => choose('reject')}>{zh() ? '拒絕選用項目' : 'Reject optional'}</button>
-          <button class="button" type="button" disabled={!browser()} onClick={() => choose('analytics')}>{zh() ? '僅限分析' : 'Analytics only'}</button>
-          <button class="button" type="button" disabled={!browser()} onClick={() => choose('all')}>{zh() ? '允許分析與廣告' : 'Allow analytics & ads'}</button>
+          <button ref={firstAction} class="button" type="button" disabled={!browser()} onClick={() => choose('reject')}>{t().reject}</button>
+          <button class="button" type="button" disabled={!browser()} onClick={() => choose('analytics')}>{t().analytics}</button>
+          <button class="button" type="button" disabled={!browser()} onClick={() => choose('all')}>{t().allow}</button>
           {manual() && <button class="cookie-close" type="button" onClick={close}>{zh() ? '關閉，不變更設定' : 'Close without changing'}</button>}
         </div></div>
       </aside>

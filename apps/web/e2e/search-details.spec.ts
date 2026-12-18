@@ -88,7 +88,7 @@ test.describe('crawler-visible pricing FAQs', () => {
       const graph = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? '')['@graph'];
       const answerTexts = await answers.allTextContents();
       expect(graph.filter((node: { '@type': string }) => node['@type'] === 'FAQPage')).toEqual([{
-        '@type': 'FAQPage',
+        '@type': 'FAQPage', inLanguage: canonical.startsWith('/zh-TW') ? 'zh-TW' : 'en',
         '@id': origin + canonical + '#faq-title',
         mainEntity: titles.map((title, index) => ({
           '@type': 'Question', name: title, acceptedAnswer: { '@type': 'Answer', text: answerTexts[index] },

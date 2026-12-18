@@ -1,3 +1,4 @@
+import { additionalCopy, strings } from '@/lib/funnel-copy';
 import { CampaignLink } from '@/lib/attribution-link';
 import { ArrowRight, ArrowUpRight, Check, Terminal } from 'lucide-solid';
 import { A, useLocation, useSearchParams } from '@solidjs/router';
@@ -44,7 +45,8 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
   const zh = () => props.locale === 'zh-TW';
   const [hydrated, setHydrated] = createSignal(false);
   onMount(() => setHydrated(true));
-  const currencyLabel = () => zh() ? '結帳幣別' : 'Billing currency';
+  const copy = () => additionalCopy(props.locale);
+  const currencyLabel = () => strings[props.locale].currency;
   const [, setQuery] = useSearchParams();
   const entrySurface = () => checkoutSurface(route.pathname, route.search);
   const analytics = useCookieConsent();
@@ -63,7 +65,7 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
     return state && state !== 'error' && state.user;
   };
   return <div class="stack checkout-stack">
-    <div class="checkout-price">{!zh() && <div class="eyebrow">ONE-TIME PAYMENT</div>}<div class="price">{priceLabel(props.currency)}</div><p class="muted">{zh() ? pricingCopy['zh-TW'].oneTime : 'Tax included. No subscription.'}</p></div>
+    <div class="checkout-price">{!zh() && <div class="eyebrow">ONE-TIME PAYMENT</div>}<div class="price">{priceLabel(props.currency)}</div><p class="muted">{props.locale !== 'en' ? pricingCopy[props.locale].oneTime : 'Tax included. No subscription.'}</p></div>
     <label><span class="mb-1 block text-sm font-semibold">{currencyLabel()}</span><select class="field" aria-label={currencyLabel()} disabled={!hydrated() || pending()} onChange={(event) => {
       const code = event.currentTarget.value;
       if (isCurrency(code)) setQuery({currency:code});
@@ -72,7 +74,7 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
       // Only a direct activation in this tab is Buy intent: not a script click or a new-tab gesture.
       if (!event.isTrusted || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       analytics.trackBehavioral('pricing_buy_clicked', {entry_surface:entrySurface(), currency:props.currency, locale:props.locale});
-    }}>{zh() ? '登入以購買 Pro' : 'Sign in to buy Pro'} <ArrowRight size={16} aria-hidden="true" /></CampaignLink>}>
+    }}>{strings[props.locale].buy} <ArrowRight size={16} aria-hidden="true" /></CampaignLink>}>
       <label class="terms-control"><input type="checkbox" checked={consent()} onChange={(event) => setConsent(event.currentTarget.checked)} /><span>{zh()
         ? '我要求在付款後立即取得授權。我了解，授權一旦交付，我將喪失取消這筆交易及據此要求退款的權利。這適用於依法享有 14 天取消權的情況，不影響我的其他法定權利。'
         : consentText + ' This applies to the 14-day right to cancel where available. Your other statutory rights are unaffected.'}</span></label>
@@ -95,10 +97,10 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
           location.assign(result.url);
         }
         catch (err) {
-          setNotice(zh() ? '目前無法開啟結帳。如果你已付款，請先到帳號頁面確認，再試一次。' : err instanceof Error ? err.message : 'Checkout is unavailable.');
+          setNotice(copy()?.checkoutError ?? (zh() ? '目前無法開啟結帳。如果你已付款，請先到帳號頁面確認，再試一次。' : err instanceof Error ? err.message : 'Checkout is unavailable.'));
           setPending(false);
         }
-      }}>{pending() ? (zh() ? '正在開啟結帳…' : 'Opening checkout…') : (zh() ? '前往安全結帳' : 'Continue to secure checkout')} <ArrowRight size={16} aria-hidden="true" /></button>
+      }}>{pending() ? copy()?.opening ?? (zh() ? '正在開啟結帳…' : 'Opening checkout…') : copy()?.checkout ?? (zh() ? '前往安全結帳' : 'Continue to secure checkout')} <ArrowRight size={16} aria-hidden="true" /></button>
     </Show>
     {notice() && <p role="alert" class="notice">{notice()}</p>}
     <p class="muted text-sm">{zh() ? '詳閱 ' : 'See the '}<A class="inline-link" href="/legal/pro-terms">{zh() ? 'Pro 條款' : 'Pro terms'}</A>{zh() ? '以了解授權、交付與取消說明。' : ' for licence, delivery and cancellation details.'}</p>
