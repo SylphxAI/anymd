@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/release.yml"
-KIT = "ee5d7e5d9fd51422171e35c99c0c7a27ef2bb51f"
+KIT = "7486f80909ce35b4d54f5a39ccb2064ed93bedab"
 
 
 def job(workflow, name):
