@@ -3,6 +3,9 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
+const actionPath = process.env.GITHUB_ACTION_PATH
+if (!actionPath) throw new Error('Set GITHUB_ACTION_PATH to the pinned money-catalogue-apply action directory')
+const apply = join(actionPath, 'money-catalogue-apply.sh')
 const root = join(import.meta.dir, '..')
 const product = 'anymd'
 const defaultBranch = 'main'
@@ -95,7 +98,7 @@ function run(env: Record<string, string>) {
 	const patchBody = join(dir, 'catalogue-patch.json')
 	const merchantConnect = join(dir, 'merchant-connect.json')
 	const bunDir = process.execPath.replace(/\/[^/]+$/, '')
-	const result = Bun.spawnSync(['bash', 'scripts/money-catalogue-apply.sh'], {
+	const result = Bun.spawnSync(['bash', apply], {
 		cwd: root,
 		env: {
 			PATH: [dir, bunDir, '/usr/bin', '/bin', '/usr/local/bin'].join(delimiter),
@@ -319,7 +322,7 @@ describe('money catalogue workflow', () => {
 				if?: string
 				env?: Record<string, string>
 				permissions?: Record<string, string>
-				steps: { run?: string }[]
+				steps: { run?: string; uses?: string; with?: Record<string, string> }[]
 			}
 		>
 	}
@@ -330,25 +333,22 @@ describe('money catalogue workflow', () => {
 
 	test('offline tests run on PRs; writes run only after tests on the default branch', () => {
 		expect(workflow.on.push.branches).toEqual([defaultBranch])
-		for (const path of [
-			'config/money-catalogue.json',
-			'scripts/money-catalogue-apply.sh',
-		]) {
-			expect(workflow.on.push.paths).toContain(path)
+		for (const path of ['config/money-catalogue.json']) {
+		expect(workflow.on.push.paths).toContain(path)
 			expect(workflow.on.pull_request.paths).toContain(path)
 		}
 		expect(testJob.permissions?.['id-token']).toBeUndefined()
-		expect(testJob.steps.map((step) => step.run).filter(Boolean)).toEqual([
-			'bun test scripts/money-catalogue-apply.test.ts',
-			'python3 scripts/money-access-verify.test.py',
-			'python3 scripts/test_workflow_conditions.py MoneyCatalogueConditions',
+		const catalogue = 'SylphxAI/.github/.github/actions/money-catalogue-apply@27d340a834b57b083a005350e53451c640ac26ad'
+		const access = 'SylphxAI/.github/.github/actions/money-access-verify@27d340a834b57b083a005350e53451c640ac26ad'
+		expect(testJob.steps.filter((step) => step.uses?.includes('/money-'))).toEqual([
+			{ uses: catalogue, with: { 'test-only': 'true' } },
+			{ uses: access, with: { 'test-only': 'true' } },
 		])
+		expect(testJob.steps.map((step) => step.run).filter(Boolean)).toEqual(['python3 scripts/test_workflow_conditions.py MoneyCatalogueConditions'])
 		expect(previewJob.needs).toBe('test')
 		expect(productionJob.needs).toBe('preview')
 		for (const job of [previewJob, productionJob]) {
-			expect(job.steps.map((step) => step.run).filter(Boolean)).toEqual([
-				'bash scripts/money-catalogue-apply.sh',
-			])
+			expect(job.steps.at(-1)).toEqual({ uses: catalogue })
 		}
 	})
 

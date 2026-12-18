@@ -191,8 +191,12 @@ jobs:
       - name: Test release recovery, Money contracts, and vendored crate checks
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
-          python3 scripts/money-access-verify.test.py
-          bun test scripts/money-catalogue-apply.test.ts
+      - uses: SylphxAI/.github/.github/actions/money-access-verify@27d340a834b57b083a005350e53451c640ac26ad
+        with:
+          test-only: 'true'
+      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@27d340a834b57b083a005350e53451c640ac26ad
+        with:
+          test-only: 'true'
 
       - name: Every manifest carries the same version
         run: bun run check:versions
