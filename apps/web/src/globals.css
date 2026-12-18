@@ -211,7 +211,7 @@ h1,h2,h3 { font-weight:750; letter-spacing:-.058em; line-height:1.04; margin:0; 
 .studio-stats { flex: 1 1 14rem; text-align: center; font: .75rem/1.5 var(--mono); color: var(--muted); }
 @media(max-width:690px) {
   .studio-stats { order: 1; flex-basis: 100%; text-align: start; }
-  .studio-view button { min-height: 2.5rem; }
+  .studio .studio-view button, .studio .studio-export button { min-height: 44px; }
 }
 .studio-export { display:flex; flex-wrap:wrap; gap:6px; }
 .studio-export .copy-button { min-height:36px; }

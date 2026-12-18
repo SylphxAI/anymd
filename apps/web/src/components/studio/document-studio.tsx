@@ -81,6 +81,15 @@ export default function DocumentStudio(props: { locale: Locale }) {
   const [drag, setDrag] = createSignal(false);
   const [stamp, setStamp] = createSignal<string | null>(null);
   const [videoUrl, setVideoUrl] = createSignal<string | null>(null);
+  let rawOutput: HTMLPreElement | undefined;
+  function selectMarkdown() {
+    // Preview omits Markdown syntax. Select the actual export, not its rendering.
+    setView('markdown');
+    const selection = window.getSelection();
+    if (!rawOutput?.isConnected || !selection) return;
+    rawOutput.focus();
+    selection.selectAllChildren(rawOutput);
+  }
   let video: HTMLVideoElement | undefined;
   let worker: Worker | undefined;
   let controller: AbortController | undefined;
@@ -193,7 +202,7 @@ export default function DocumentStudio(props: { locale: Locale }) {
             <MarkdownViewToggle locale={props.locale} view={view()} onViewChange={setView} />
             <span class="studio-stats"><Show when={outputReady()} fallback={' '}>{output => studioStats(props.locale, output().units, output().unit_noun, output().tokens, output().sourceBytes, output().markdownBytes)}</Show></span>
             <div class="studio-export">
-              <CopyButton text={outputReady()?.markdown ?? ''} label={t().copyMarkdown} copied={t().copied} copyFailed={t().copyFailed} analytics={{surface:'studio_output'}} onCopied={copied(outputReady())} />
+              <CopyButton text={outputReady()?.markdown ?? ''} label={t().copyMarkdown} copied={t().copied} copyFailed={t().copyFailed} analytics={{surface:'studio_output'}} onCopied={copied(outputReady())} onCopyFailed={selectMarkdown} />
               <button type="button" class="button copy-button" onClick={() => {
                 const output = outputReady();
                 if (!output) return;
@@ -219,7 +228,7 @@ export default function DocumentStudio(props: { locale: Locale }) {
         </>}</Show>
       </div>
       {pending() ? <div class="studio-empty" classList={{ 'studio-output-pane': linkedPending() }} role="status">{t().converting} <button type="button" disabled={!hydrated()} class="inline-link" onClick={()=>{stop();setPending(false);setFile(null);}}>{t().cancel}</button></div> : notice() ? <p class="studio-empty" role="alert">{notice()}</p> : outputReady() ? <div class="studio-output-pane">
-        <Show when={view() === 'preview'} fallback={<pre class="studio-code" tabIndex={0} aria-label={t().markdown}>{result()?.markdown}</pre>}>
+        <Show when={view() === 'preview'} fallback={<pre ref={rawOutput} class="studio-code" tabIndex={0} aria-label={t().markdown}>{result()?.markdown}</pre>}>
           <MarkdownPreview markdown={result()?.markdown ?? ''} locale={props.locale} />
         </Show>
       </div> : noSelectableText() ? null : videoUrl() ? <div class="studio-media"><video ref={(element) => { video = element; }} controls playsinline preload="metadata" src={videoUrl() ?? undefined} aria-label={t().video}/><button type="button" class="button" onClick={()=>{ if (video?.readyState) setStamp(`[${file()} @ ${video.currentTime.toFixed(3)}s]`); }}>{t().mark}</button>{stamp() && <div class="flex flex-wrap gap-2"><code>{stamp()}</code><CopyButton text={stamp() ?? ''} label={t().copyTimestamp} copied={t().copied} copyFailed={t().copyFailed} analytics={{surface:'studio_timestamp'}} /></div>}</div> : <div class="studio-empty"><Upload size={24} /><strong>{hydrated() ? t().drop : t().loading}</strong><span class="muted">{t().formats}</span></div>}
