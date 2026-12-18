@@ -5,7 +5,8 @@ import { createMemo, createSignal, onCleanup, onMount, Show } from 'solid-js';
 import MarkdownPreview, { MarkdownViewToggle, type MarkdownView } from './markdown-preview';
 import QuoteSearch from './quote-search';
 import type { ConversionSource } from '@/lib/analytics';
-import type { Locale } from '@/lib/marketing-locale';
+import { CampaignLink } from '@/lib/attribution-link';
+import { translatedPaths, type Locale } from '@/lib/marketing-locale';
 import { studioCopy, studioStats } from '@/lib/studio-copy';
 import type { SourceUnit } from '@/lib/studio-quote';
 import { CopyButton } from '../copy';
@@ -68,6 +69,7 @@ export default function DocumentStudio(props: { locale: Locale }) {
     if (noSelectableText()) return t().emptyPdf;
     if (coverage.missing.length) return t().partialPdf(coverage.missing, coverage.pages);
   });
+  const [showNextStep, setShowNextStep] = createSignal(false);
   const exported = new WeakSet<Result>();
   const outputReady = () => noSelectableText() ? null : result();
   const [file, setFile] = createSignal<string | null>(linkedDocument?.name ?? null);
@@ -115,7 +117,17 @@ export default function DocumentStudio(props: { locale: Locale }) {
     };
   }
 
+  // Keep the next step independent of analytics permission and export counting.
+  function copied(output: Result | null | undefined) {
+    const receipt = exportReceipt(output);
+    return () => {
+      if (output && outputReady() === output) setShowNextStep(true);
+      receipt?.();
+    };
+  }
+
   async function convert(name: string, source: File | string, trigger: 'interaction' | 'link' = 'interaction') {
+    setShowNextStep(false);
     stop(); const run = generation;
     releaseVideo();
     setResult(null); setView('markdown'); setFile(name); setNotice(''); setStamp(null); setVideoUrl(null);
@@ -181,18 +193,25 @@ export default function DocumentStudio(props: { locale: Locale }) {
             <MarkdownViewToggle locale={props.locale} view={view()} onViewChange={setView} />
             <span class="studio-stats"><Show when={outputReady()} fallback={' '}>{output => studioStats(props.locale, output().units, output().unit_noun, output().tokens, output().sourceBytes, output().markdownBytes)}</Show></span>
             <div class="studio-export">
-              <CopyButton text={outputReady()?.markdown ?? ''} label={t().copyMarkdown} copied={t().copied} copyFailed={t().copyFailed} analytics={{surface:'studio_output'}} onCopied={exportReceipt(outputReady())} />
+              <CopyButton text={outputReady()?.markdown ?? ''} label={t().copyMarkdown} copied={t().copied} copyFailed={t().copyFailed} analytics={{surface:'studio_output'}} onCopied={copied(outputReady())} />
               <button type="button" class="button copy-button" onClick={() => {
                 const output = outputReady();
                 if (!output) return;
                 const {markdown, format, sourceKind} = output;
                 downloadMarkdown(file() ?? 'document', markdown);
+                setShowNextStep(true);
                 consent.trackBehavioral('output_downloaded', {file_format:format, source_kind:sourceKind});
               }}><Download size={15} aria-hidden="true" />{t().download}</button>
             </div>
           </div>
         </Show>
       </div>
+      <Show when={showNextStep() && outputReady()?.sourceKind === 'local_file' && outputReady()?.markdown.trim()}>
+        <aside class="studio-next">
+          <span>{t().afterExport}</span>
+          <CampaignLink class="inline-link" href={props.locale === 'zh-TW' ? translatedPaths['/pricing'] : '/pricing'}>{t().quoteSeePro}</CampaignLink>
+        </aside>
+      </Show>
       <div role="status" classList={{ 'studio-empty': noSelectableText(), 'studio-pdf-partial': !!pdfTextNotice() && !noSelectableText() }}>
         <Show when={pdfTextNotice()}>{message => <>
           <strong>{message()}</strong>

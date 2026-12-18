@@ -405,3 +405,6 @@ html { scroll-padding-bottom:var(--cookie-space, 0px); }
   .studio-page .studio-empty { min-height:7.25rem; gap:.5rem; padding:.65rem .85rem; }
   .studio-page .studio-bottom { padding-block:8px; }
 }
+.studio-next { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem 1rem; padding:.45rem .85rem; background:var(--soft); border-block:1px solid var(--line); font-size:.875rem; line-height:1.5; }
+.studio-next span { flex:1 1 32rem; }
+.studio-next a { display:inline-flex; align-items:center; min-height:44px; }

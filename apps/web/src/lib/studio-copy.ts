@@ -35,6 +35,7 @@ export const studioCopy = {
     quoteSamples: 'Try a quote from this sample',
     quoteProofStart: 'Studio matches text on this device. Anymd Pro’s ',
     quoteProofEnd: ' shows the exact PDF page, bounding-box coordinates, and a crop you can check.',
+    afterExport: 'Markdown export is free. Need to cite a PDF? With Anymd Pro, the CLI or MCP server checks the quote locally and gives you its page and coordinates.',
     quoteSeeProof: 'See the sample proof', quoteSeePro: 'View Anymd Pro pricing',
     proof: {
       eyebrow: 'PRO PREVIEW', heading: 'Verify a quote on the exact PDF page crop',
@@ -82,6 +83,7 @@ export const studioCopy = {
     quoteSamples: '試查範例中的引文',
     quoteProofStart: '工作室在這台裝置上比對文字。Anymd Pro 的 ',
     quoteProofEnd: ' 會標示引文的 PDF 頁碼和方框座標，並提供局部畫面供你核對。',
+    afterExport: '匯出 Markdown 完全免費。需要引用 PDF 原文嗎？Anymd Pro 可透過本機的 CLI 或 MCP 伺服器，找出確切頁碼並標示引文位置。',
     quoteSeeProof: '查看範例引文證據', quoteSeePro: '查看 Anymd Pro 價格',
     proof: {
       eyebrow: 'PRO 功能預覽', heading: '在 PDF 原頁的局部畫面核對引文',
