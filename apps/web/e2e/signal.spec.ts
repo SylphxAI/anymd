@@ -161,3 +161,30 @@ test('real checkout BFF batches are idempotent and strictly consent-gated; a Sig
   expect(await denied()).toEqual([]);
   expect(await gpc()).toEqual([]);
 });
+
+test('docs_exported counts one confirmed local clipboard export, not samples, failures or retries', async ({page}) => {
+  const {events} = await isolate(page);
+  await page.context().grantPermissions(['clipboard-write', 'clipboard-read']);
+  await page.goto('/studio');
+  await page.getByRole('button', {name:'Analytics only'}).click();
+  await page.getByRole('button', {name:'Sample PDF'}).click();
+  const output = page.getByLabel('Markdown output');
+  await expect(output).toContainText('Quarterly Field Report');
+  const copy = page.locator('.studio-export button').first();
+  await copy.click();
+  await expect.poll(() => events('output_copied').length).toBe(1);
+  await page.locator('input[type=file]').setInputFiles({name:'sentinel.txt', mimeType:'text/plain', buffer:Buffer.from('local content sentinel')});
+  await expect(output).toContainText('local content sentinel');
+  await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', {
+    configurable:true, value:async () => { throw new Error('denied'); },
+  }));
+  await copy.click();
+  await expect(copy).toContainText('Select and copy');
+  expect(events('docs_exported')).toEqual([]);
+  await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, 'writeText'));
+  await copy.click();
+  await expect.poll(() => events('docs_exported').length).toBe(1);
+  await copy.click();
+  await expect.poll(() => events('output_copied').length).toBe(3);
+  expect(events('docs_exported').map(event => event.properties)).toEqual([{path:'/studio', method:'clipboard'}]);
+});

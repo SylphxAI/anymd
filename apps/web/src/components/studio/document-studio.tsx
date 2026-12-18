@@ -68,6 +68,7 @@ export default function DocumentStudio(props: { locale: Locale }) {
     if (noSelectableText()) return t().emptyPdf;
     if (coverage.missing.length) return t().partialPdf(coverage.missing, coverage.pages);
   });
+  const exported = new WeakSet<Result>();
   const outputReady = () => noSelectableText() ? null : result();
   const [file, setFile] = createSignal<string | null>(linkedDocument?.name ?? null);
   const [hydrated, setHydrated] = createSignal(false);
@@ -102,6 +103,17 @@ export default function DocumentStudio(props: { locale: Locale }) {
     if (key) sample(key, 'link');
   });
   onCleanup(() => { stop(); releaseVideo(); });
+
+  // Snapshot the conversion before awaiting clipboard permission. A browser
+  // download click cannot establish that the user actually saved a file.
+  function exportReceipt(output: Result | null | undefined) {
+    if (output?.sourceKind !== 'local_file' || !output.markdown.trim() || !consent.analyticsAllowed()) return;
+    return () => {
+      if (outputReady() !== output || exported.has(output)) return;
+      exported.add(output);
+      consent.trackBehavioral('docs_exported', {method:'clipboard'});
+    };
+  }
 
   async function convert(name: string, source: File | string, trigger: 'interaction' | 'link' = 'interaction') {
     stop(); const run = generation;
@@ -169,7 +181,7 @@ export default function DocumentStudio(props: { locale: Locale }) {
             <MarkdownViewToggle locale={props.locale} view={view()} onViewChange={setView} />
             <span class="studio-stats"><Show when={outputReady()} fallback={' '}>{output => studioStats(props.locale, output().units, output().unit_noun, output().tokens, output().sourceBytes, output().markdownBytes)}</Show></span>
             <div class="studio-export">
-              <CopyButton text={outputReady()?.markdown ?? ''} label={t().copyMarkdown} copied={t().copied} copyFailed={t().copyFailed} analytics={{surface:'studio_output'}} />
+              <CopyButton text={outputReady()?.markdown ?? ''} label={t().copyMarkdown} copied={t().copied} copyFailed={t().copyFailed} analytics={{surface:'studio_output'}} onCopied={exportReceipt(outputReady())} />
               <button type="button" class="button copy-button" onClick={() => {
                 const output = outputReady();
                 if (!output) return;

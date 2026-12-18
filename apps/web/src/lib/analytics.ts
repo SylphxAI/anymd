@@ -118,6 +118,7 @@ export type CopyDetails =
   | { surface: 'markdownify_mcp'; command_kind: 'convert_command' | 'cli_install' | 'mcp_config' | 'uvx' };
 
 export type BehavioralEvent =
+  | [name: 'docs_exported', payload: { method: 'clipboard' }]
   | [name: 'document_converted', payload: Conversion & { unit_count: number; token_count: number; duration_ms: number }]
   | [name: 'output_copied', payload: CopyDetails]
   | [name: 'output_downloaded', payload: Conversion]
@@ -139,6 +140,7 @@ export function behavioralParameters(...[name, payload]: BehavioralEvent) {
   // doesn't exclude extra properties. Never forward the converter result itself.
   switch (name) {
     case 'document_converted': return {...conversion(payload), unit_count:count(payload.unit_count), token_count:count(payload.token_count), duration_ms:count(payload.duration_ms)};
+    case 'docs_exported': return {method:'clipboard'};
     case 'output_downloaded': return conversion(payload);
     case 'output_copied': {
       switch (payload.surface) {

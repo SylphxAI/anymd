@@ -1,4 +1,4 @@
-import { guideAliasTarget } from './docs-source';
+import { guideAliasTarget } from './doc-paths';
 
 // Clean up the top-level HTML aliases the old GitHub Pages site published.
 const oldHtmlPages = new Set([

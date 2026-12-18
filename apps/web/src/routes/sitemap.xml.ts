@@ -1,4 +1,5 @@
-import { canonicalDocPath, indexableDocuments } from '@/lib/docs-source';
+import { canonicalDocPath } from '@/lib/doc-paths';
+import { indexableDocuments } from '@/lib/docs-source';
 import { canonicalOrigin } from '@/lib/app-origin';
 import { locales, localizedPath } from '@/lib/marketing-locale';
 

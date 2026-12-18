@@ -4,7 +4,7 @@ import { isCanonicalHost, noindexTag } from './lib/indexing';
 import { isSignInPath, signInAlias } from './lib/sign-in-flow';
 import { safeNext } from './lib/safe-next';
 import { legacyRedirect } from './lib/legacy-redirect';
-import { guideAliasTarget } from './lib/docs-source';
+import { guideAliasTarget } from './lib/doc-paths';
 
 export default createMiddleware({ onRequest({ request, response }) {
   response.headers.set('X-Content-Type-Options', 'nosniff');

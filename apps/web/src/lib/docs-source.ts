@@ -1,23 +1,10 @@
+import { canonicalDocPath, guideAliasTarget } from './doc-paths';
 import MarkdownIt from 'markdown-it';
 import { canonicalOrigin } from './app-origin';
 import { isBackendHref } from './backend-href';
 
 const source = import.meta.glob(['../../../../docs/{guide,legal,security,tasks,use-cases,vs}/*.md', '../../../../docs/vision.md'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const prefix = '../../../../docs/';
-
-export function canonicalDocPath(slug: string): string {
-  if (slug === 'guide/getting-started') return '/docs';
-  if (slug === 'vs/index') return '/vs';
-  if (slug === 'legal/privacy') return '/privacy';
-  return slug.startsWith('guide/') ? '/docs/' + slug.slice('guide/'.length) : '/' + slug;
-}
-
-// The old docs site served guides at /guide/<slug>. Map only guides that exist;
-// any other /guide path keeps its 404.
-export function guideAliasTarget(pathname: string): string | null {
-  const slug = /^\/guide\/([a-z0-9-]+)\/?$/.exec(pathname)?.[1];
-  return slug && docs.has('guide/' + slug) ? canonicalDocPath('guide/' + slug) : null;
-}
 
 function localUrl(href: string, slug: string) {
   href = href.replace(/^https?:\/\/sylphxai\.github\.io\/anymd(?=\/|$)/, '').replace(/^\/anymd(?=\/|$)/, '');
