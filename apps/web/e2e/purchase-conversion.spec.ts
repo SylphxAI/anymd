@@ -127,7 +127,7 @@ for (const [choice, gpc, region] of [['denied', '', 'DE'], ['analytics_only', ''
     await expect(page).toHaveURL('/pro/thanks');
     await page.getByRole('button', {name:'Cookie settings', exact:true}).click();
     await expect(page.getByRole('button', {name:'Allow analytics & ads'})).toBeEnabled();
-    const gaAllowed = choice === 'analytics_only';
+    const gaAllowed = choice === 'analytics_only' || (!choice && region === 'US');
     if (gaAllowed) await expect.poll(() => hits).toEqual(['https://www.googletagmanager.com/gtag/js?id=' + ga4]);
     else expect(hits).toEqual([]);
     expect(await adsCommands(page)).toEqual([]);

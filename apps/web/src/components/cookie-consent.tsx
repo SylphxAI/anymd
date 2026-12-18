@@ -2,7 +2,7 @@ import { A, useLocation } from '@solidjs/router';
 import { createContext, createEffect, createMemo, createSignal, onCleanup, onMount, Show, useContext, type ParentProps } from 'solid-js';
 import { getRequestEvent } from 'solid-js/web';
 import { ids } from '@sylphx/sdk';
-import { createSignalBrowser, resolveEffectiveConsent, type SignalConsent } from '@sylphx/sdk/signal';
+import { createSignalBrowser, detectSignalRegion, resolveEffectiveConsent, type SignalConsent } from '@sylphx/sdk/signal';
 import { analyticsPath, behavioralParameters, type BehavioralEvent, clearGoogleCookies, configureGoogleAds, isPricingPage, startGoogle, stopGoogle, track, trackBehavioral, updateGoogleConsent } from '@/lib/analytics';
 import { consentKey, savedSignalChoice, signalChoiceKey, signalChoices, signalStorage, type Choice } from '@/lib/consent';
 import { canonicalOrigin } from '@/lib/app-origin';
@@ -12,7 +12,7 @@ import { checkoutParameters } from '@/lib/funnel';
 import type { EntrySurface } from '@/lib/entry-surface';
 import { parseSignupSignal, signupCookie, type SignupSignal } from '@/lib/signup';
 
-type SignalBrowser = ReturnType<typeof createSignalBrowser<true>>;
+type SignalBrowser = ReturnType<typeof createSignalBrowser>;
 const CookieContext = createContext<{
   campaignSearch: () => string;
   purchaseAds: () => ReturnType<typeof configureGoogleAds>;
@@ -101,13 +101,19 @@ export function CookieConsent(props: ParentProps) {
       window.removeEventListener('pageshow', restore);
     });
     const eligible = eligibleHost();
-    queueMicrotask(() => {
+    void (eligible && !gpc() ? detectSignalRegion() : Promise.resolve(undefined)).then(region => {
       if (disposed) return;
       pendingSignup = takeSignup();
-      setStrict(eligible && !gpc());
+      setStrict(eligible && !gpc() && resolveEffectiveConsent({region}).analytics_storage === 'denied');
       let storageUsable = true;
-      try { migrateChoice(); } catch { storageUsable = false; }
-      instance = createSignalBrowser({requireExplicitConsent:true, autocapture:false, gpc:headerGpc || !eligible || !storageUsable, storageKey:signalStorage, ingest});
+      try {
+        migrateChoice();
+        if (rejected && !hasChoice()) localStorage.setItem(signalChoiceKey, 'denied');
+      } catch { storageUsable = false; }
+      instance = createSignalBrowser({
+        region:region ?? 'XX', autocapture:false, gpc:headerGpc || !eligible || !storageUsable,
+        storageKey:signalStorage, ingest, projectAttribution:touch => hasChoice() ? touch : {},
+      });
       setBrowser(instance);
     });
   });
@@ -118,7 +124,10 @@ export function CookieConsent(props: ParentProps) {
     changed();
     void route.search; // A search-only navigation can carry a new campaign touch.
     if (!signal) return;
-    const consent = signal.getConsent();
+    const effective = signal.getConsent();
+    // Regional analytics does not opt a visitor into Ads or campaign storage.
+    const consent = !hasChoice() && effective.analytics_storage === 'granted'
+      ? resolveEffectiveConsent({storedChoice:'analytics_only'}) : effective;
     signal.capture();
     const allowed = consent.analytics_storage === 'granted';
     const adGranted = hasChoice() && fullAdConsent(consent, gpc());
@@ -236,10 +245,10 @@ export function CookieConsent(props: ParentProps) {
       setManual(true);
       queueMicrotask(() => firstAction?.focus());
     },
-    adsAllowed: () => fullAdConsent(browser()?.getConsent(), gpc()),
+    adsAllowed: () => hasChoice() && fullAdConsent(browser()?.getConsent(), gpc()),
     checkoutTouch() {
       const signal = browser();
-      return signal?.getConsent().analytics_storage === 'granted' ? signal.capture() : undefined;
+      return hasChoice() && signal?.getConsent().analytics_storage === 'granted' ? signal.capture() : undefined;
     },
     trackBehavioral(...event: BehavioralEvent) {
       const signal = browser();

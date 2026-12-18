@@ -45,7 +45,7 @@ for (const locale of ['zh-TW', 'zh-Hant']) {
 
 for (const mode of ['no choice', 'denied', 'browser GPC', 'HTTP GPC'] as const) {
   test(`${mode} blocks behavioral events; denied/GPC also block localized pricing`, async ({ page }) => {
-    const hits = await isolate(page, mode === 'no choice' ? 'US' : 'DE');
+    const hits = await isolate(page, 'DE');
     if (mode === 'HTTP GPC') await page.setExtraHTTPHeaders({'Sec-GPC':'1'});
     await page.addInitScript(({key, gpc, mode}) => {
       if (mode === 'browser GPC') Object.defineProperty(navigator, gpc, {value:true});

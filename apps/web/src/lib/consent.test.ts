@@ -30,7 +30,7 @@ async function binding(privacy: Parameters<typeof resolveEffectiveConsent>[0], g
 }
 
 test('US, CA and AU implicit grants send all four permissions and complete checkout attribution', async () => {
-  for (const region of ['US','CA','AU']) {
+  for (const region of ['US','JP','HK','CA','AU']) {
     assert.deepEqual(resolveEffectiveConsent({region}), full);
     assert.deepEqual(await binding({region}), {...identity, consent:full, ...ga, ...ads});
   }
@@ -60,7 +60,7 @@ for (const country of ['AX', 'GF', 'GP', 'MQ', 'MF', 'RE', 'YT']) {
 test('legacy Analytics only maps to analytics_only and binds GA but no ad identifiers', async () => {
   const storedChoice = savedSignalChoice('analytics');
   assert.equal(storedChoice, 'analytics_only');
-  for (const region of ['DE', 'US']) {
+  for (const region of ['DE', 'UK', 'US', 'JP']) {
     assert.deepEqual(resolveEffectiveConsent({region, storedChoice}), analytics);
     assert.deepEqual(await binding({region, storedChoice}), {...identity, consent:analytics, ...ga});
   }
@@ -69,7 +69,7 @@ test('legacy Analytics only maps to analytics_only and binds GA but no ad identi
 test('explicit choices survive migration; GPC overrides opt-in and opt-out defaults', async () => {
   assert.deepEqual(await binding({region:'US', storedChoice:savedSignalChoice('reject')}), {...identity, consent:{...denied, meta_capi:'denied'}});
   assert.deepEqual(await binding({region:'CH', storedChoice:savedSignalChoice('all')}), {...identity, consent:full, ...ga, ...ads});
-  for (const region of ['DE', 'US']) {
+  for (const region of ['DE', 'UK', 'US', 'JP']) {
     for (const storedChoice of [undefined,'denied','analytics_only','granted'] as const) {
       assert.deepEqual(await binding({region, storedChoice}, '0, 1'), {...identity, gpc:true, consent:{...denied, meta_capi:'denied'}});
     }
