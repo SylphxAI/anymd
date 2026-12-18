@@ -408,3 +408,10 @@ html { scroll-padding-bottom:var(--cookie-space, 0px); }
 .studio-next { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem 1rem; padding:.45rem .85rem; background:var(--soft); border-block:1px solid var(--line); font-size:.875rem; line-height:1.5; }
 .studio-next span { flex:1 1 32rem; }
 .studio-next a { display:inline-flex; align-items:center; min-height:44px; }
+
+/* Spend spare space above the workspace only after reserving the consent bar. */
+#app:has(.cookie-panel) .studio-page { padding-top:clamp(10px, 100dvh - var(--cookie-space, 5rem) - 49rem, 42px); }
+#app:has(.cookie-panel) .studio-page .studio-bar { padding-block:6px; }
+#app:has(.cookie-panel) .studio-page .cite-preview-intro { row-gap:6px; }
+#app:has(.cookie-panel) .studio-page .studio-label { padding-block:4px; }
+#app:has(.cookie-panel) .studio-page .page-heading { margin-bottom:clamp(6px, 100dvh - var(--cookie-space, 5rem) - 48rem, 24px); }
