@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
-const actionPath = process.env.GITHUB_ACTION_PATH
+const actionPath = process.env['GITHUB_ACTION_PATH']
 if (!actionPath) throw new Error('Set GITHUB_ACTION_PATH to the shared money-catalogue-apply action directory')
 const apply = join(actionPath, 'money-catalogue-apply.sh')
 const root = join(import.meta.dir, '..')
