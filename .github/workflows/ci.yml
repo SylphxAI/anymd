@@ -191,10 +191,10 @@ jobs:
       - name: Test release recovery, Money contracts, and vendored crate checks
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
-      - uses: SylphxAI/.github/.github/actions/money-access-verify@27d340a834b57b083a005350e53451c640ac26ad
+      - uses: SylphxAI/.github/.github/actions/money-access-verify@main
         with:
           test-only: 'true'
-      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@27d340a834b57b083a005350e53451c640ac26ad
+      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@main
         with:
           test-only: 'true'
 
