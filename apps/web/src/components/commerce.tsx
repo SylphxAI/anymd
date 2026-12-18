@@ -42,6 +42,8 @@ function checkoutIntent() {
 export function Checkout(props: { currency: Currency; locales: readonly string[] | undefined; locale: Locale }) {
   const route = useLocation();
   const zh = () => props.locale === 'zh-TW';
+  const [hydrated, setHydrated] = createSignal(false);
+  onMount(() => setHydrated(true));
   const currencyLabel = () => zh() ? '結帳幣別' : 'Billing currency';
   const [, setQuery] = useSearchParams();
   const entrySurface = () => checkoutSurface(route.pathname, route.search);
@@ -62,7 +64,7 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
   };
   return <div class="stack checkout-stack">
     <div class="checkout-price">{!zh() && <div class="eyebrow">ONE-TIME PAYMENT</div>}<div class="price">{priceLabel(props.currency)}</div><p class="muted">{zh() ? pricingCopy['zh-TW'].oneTime : 'Tax included. No subscription.'}</p></div>
-    <label><span class="mb-1 block text-sm font-semibold">{currencyLabel()}</span><select class="field" aria-label={currencyLabel()} disabled={pending()} onChange={(event) => {
+    <label><span class="mb-1 block text-sm font-semibold">{currencyLabel()}</span><select class="field" aria-label={currencyLabel()} disabled={!hydrated() || pending()} onChange={(event) => {
       const code = event.currentTarget.value;
       if (isCurrency(code)) setQuery({currency:code});
     }}><For each={currencies}>{(code) => <option value={code} selected={code === props.currency}>{code} · {priceLabel(code)}</option>}</For></select></label>

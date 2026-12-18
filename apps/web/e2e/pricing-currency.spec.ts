@@ -62,3 +62,28 @@ test.describe('localized checkout', () => {
     expect(errors).toEqual([]);
   });
 });
+
+for (const prefix of ['', '/zh-TW']) {
+  test(prefix + '/pricing keeps the currency in sync with sign-in during hydration', async ({ page }) => {
+    const client = Promise.withResolvers<void>();
+    await page.route('**/_build/assets/entry-client-*.js', async route => {
+      await client.promise;
+      await route.continue();
+    });
+    const currency = page.locator('.checkout-stack select');
+    const buy = page.locator('.checkout-stack a.button-primary');
+    try {
+      await page.goto(prefix + '/pricing?currency=EUR', { waitUntil: 'commit' });
+      await expect(currency).toBeDisabled();
+      await expect(currency).toHaveValue('EUR');
+      await expect(buy).toHaveAttribute('href', /currency%3DEUR/);
+    } finally {
+      client.resolve();
+    }
+    await expect(currency).toBeEnabled();
+    await currency.selectOption('JPY');
+    await expect(page).toHaveURL(prefix + '/pricing?currency=JPY');
+    await expect(page.locator('.checkout-price .price')).toContainText('4,639');
+    await expect(buy).toHaveAttribute('href', /currency%3DJPY/);
+  });
+}
