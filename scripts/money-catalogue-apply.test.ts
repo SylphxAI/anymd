@@ -4,8 +4,6 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
 const actionPath = process.env['GITHUB_ACTION_PATH']
-if (!actionPath) throw new Error('Set GITHUB_ACTION_PATH to the shared money-catalogue-apply action directory')
-const apply = join(actionPath, 'money-catalogue-apply.sh')
 const root = join(import.meta.dir, '..')
 const product = 'anymd'
 const defaultBranch = 'main'
@@ -98,7 +96,7 @@ function run(env: Record<string, string>) {
 	const patchBody = join(dir, 'catalogue-patch.json')
 	const merchantConnect = join(dir, 'merchant-connect.json')
 	const bunDir = process.execPath.replace(/\/[^/]+$/, '')
-	const result = Bun.spawnSync(['bash', apply], {
+	const result = Bun.spawnSync(['bash', join(actionPath!, 'money-catalogue-apply.sh')], {
 		cwd: root,
 		env: {
 			PATH: [dir, bunDir, '/usr/bin', '/bin', '/usr/local/bin'].join(delimiter),
@@ -122,7 +120,8 @@ function run(env: Record<string, string>) {
 	}
 }
 
-describe('money catalogue apply script', () => {
+// CI and Verify run these fixtures through the shared action in test-only mode.
+describe.if(Boolean(actionPath))('money catalogue apply script', () => {
 	test('PATCHes the complete catalogue with checkout branding', () => {
 		const result = run({ FAKE_EXCHANGE_CODE: '200', FAKE_EXCHANGE_BODY: GRANTED })
 		expect(result.status).toBe(0)

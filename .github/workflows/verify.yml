@@ -301,6 +301,10 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo check --locked -p anymd-wasm --target wasm32-unknown-unknown
 
+      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@main
+        with:
+          test-only: 'true'
+
       - name: Run Tests and Check Coverage
         env:
           ANYMD_PRO_TOKEN: ${{ secrets.ANYMD_PRO_TOKEN_CI }}
