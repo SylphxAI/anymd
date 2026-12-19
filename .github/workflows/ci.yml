@@ -17,8 +17,8 @@ permissions:
   pull-requests: read
 
 concurrency:
-  # Supersede obsolete runs of a pull request only; merge queue and manual runs always finish.
-  group: ${{ github.event_name == 'pull_request' && format('{0}-pr-{1}', github.workflow, github.event.pull_request.number) || format('{0}-run-{1}', github.workflow, github.run_id) }}
+  # Supersede obsolete runs of a pull request only; other events never cancel a running job.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
