@@ -1,9 +1,9 @@
 import { type Currency, defaultCurrency, formatPrice, isCurrency, proAmount } from './catalog';
 import { knownEntrySurface } from './entry-surface';
-import { localizedPath, locales, type Locale } from './marketing-locale';
+import { localizedPath, locales, type LocalPage, type Locale } from './marketing-locale';
 import { safeNext } from './safe-next';
 
-export type PurchaseResume = { currency: Currency; price: string; path: string; query: string };
+export type PurchaseResume = { currency: Currency; price: string; path: LocalPage<'/pricing'>; query: string };
 
 // Describes the Pro purchase a signed-out buyer started. The return target is
 // the only input: it must be the exact pricing page with canonical,

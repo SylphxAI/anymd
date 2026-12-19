@@ -8,10 +8,10 @@ export { localeFromPath, locales, type Locale };
 
 const isTranslated = (path: string) => ['/', '/pricing', '/studio', '/sign-in'].includes(path) || /^\/docs(?:\/|$)/.test(path);
 
-export function normalizedPath(path: string) {
-  return '/' + path.split(/[?#]/, 1)[0].split('/').filter(Boolean).join('/');
-}
-
+// Keep known page destinations finite for the static anchor guard.
+export type LocalPage<P extends '/pricing' | '/sign-in'> = P | `/${Exclude<Locale, 'en'>}${P}`;
+export function localizedPath<P extends '/pricing' | '/sign-in'>(path: P, locale: Locale): LocalPage<P>;
+export function localizedPath(path: string, locale: Locale): string;
 export function localizedPath(path: string, locale: Locale) {
   const clean = basePath(path);
   return locale !== 'en' && isTranslated(clean) ? '/' + locale + (clean === '/' ? '' : clean) : clean;

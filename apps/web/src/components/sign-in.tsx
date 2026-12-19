@@ -79,7 +79,7 @@ export function SignInForm(props: {next:string; locale:Locale; error?:string; in
         }} /></label>
         <button class="button button-primary" type="submit" disabled={!!auth.busy() || !completeCode.test(auth.code())}>{t?.verify ?? copy('Verify code', '驗證')}</button>
       </form>
-      <button type="button" class="inline-link justify-self-start" disabled={!!auth.busy() || auth.wait() > 0} onClick={() => void auth.sendCode()}>{auth.wait() ? copy('Resend (' + auth.wait() + 's)', tw.resendIn(auth.wait() + ' 秒')) : (messages?.resendCode ?? 'Resend')}</button>
+      <button type="button" class="inline-link justify-self-start" disabled={!!auth.busy() || auth.wait() > 0} onClick={() => void auth.sendCode()}>{auth.wait() ? copy('Resend (' + auth.wait() + 's)', tw.resendIn(auth.wait() + ' 秒')) : (props.locale === 'en' ? 'Resend' : messages?.resendCode ?? t?.proceed)}</button>
       <button type="button" class="inline-link justify-self-start" disabled={!!auth.busy()} onClick={() => { auth.go('choose'); queueMicrotask(() => emailField?.focus()); }}>{(messages?.changeEmail ?? 'Change email')}</button>
     </Show>
     <Show when={auth.step() === 'mfa'}>

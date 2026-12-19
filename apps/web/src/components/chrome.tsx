@@ -34,7 +34,7 @@ export function Header() {
           <details class="locale-picker">
             <summary class="language-switch" aria-label="Language"><Globe size={15} aria-hidden="true" />{locale()}</summary>
             <div class="locale-options"><For each={locales}>{lang =>
-              <CampaignLink href={target(lang)} lang={lang} hreflang={lang} aria-current={lang === locale() ? 'true' : undefined}
+              <CampaignLink href={target(lang)} rel="external" lang={lang} hreflang={lang} aria-current={lang === locale() ? 'true' : undefined}
                 onClick={event => event.currentTarget.closest('details')?.removeAttribute('open')}>{languages[lang]}</CampaignLink>
             }</For></div>
           </details>

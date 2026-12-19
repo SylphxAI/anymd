@@ -32,7 +32,7 @@ for (const locale of locales) {
       await expect(controls).toHaveAttribute('aria-busy', 'true');
       await expect(workspace.getByText(locale.loading, { exact: true })).toBeVisible();
       await expect(page.locator('.cite-preview a[href*="entry_surface=studio_cite_preview"]')).toHaveAttribute('href', locale.pricing + '?entry_surface=studio_cite_preview');
-      await expect(page.locator('header a.language-switch')).toHaveAttribute('href', locale.path === '/studio' ? '/zh-TW/studio' : '/studio');
+      await expect(page.locator('header .locale-options a[hreflang="' + (locale.path === '/studio' ? 'zh-TW' : 'en') + '"]')).toHaveAttribute('href', locale.path === '/studio' ? '/zh-TW/studio' : '/studio');
       expect(sampleRequests).toBe(0);
       before = await geometry();
     } finally {
