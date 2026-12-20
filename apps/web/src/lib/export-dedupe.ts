@@ -57,8 +57,26 @@ function randomSalt(): string {
   return out;
 }
 
+function stripConverterFrontMatter(normalized: string): string {
+  const lines = normalized.split('\n');
+  if (lines[0]?.trim() !== '---') return normalized;
+  const keys = new Set<string>();
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i].trim() === '---' && keys.size > 0) {
+      if (!keys.has('source') && !keys.has('format')) return normalized;
+      const body = lines.slice(i + 1).join('\n').trim();
+      if (body) return body;
+      return lines.slice(1, i).filter((line) => !/^source:[ \t]*/i.test(line)).join('\n').trim();
+    }
+    const field = /^([\w-]+):[ \t]*(.*)$/.exec(lines[i]);
+    if (!field) break;
+    keys.add(field[1].toLowerCase());
+  }
+  return normalized;
+}
+
 export function normalizeExportMarkdown(markdown: string): string {
-  return markdown.replace(/\r\n?/g, '\n').trim();
+  return stripConverterFrontMatter(markdown.replace(/\r\n?/g, '\n').trim());
 }
 
 export function saltedDocumentReceipt(salt: string, normalizedMarkdown: string): string {

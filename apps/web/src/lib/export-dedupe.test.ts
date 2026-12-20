@@ -68,3 +68,16 @@ test('claimLocalDocExport fails closed when storage throws', () => {
   assert.equal(claimLocalDocExport('Doc X', 1_000, true, { storage: broken }), null);
   assert.doesNotThrow(() => clearExportDedupe(broken));
 });
+
+test('claimLocalDocExport ignores converter source filename front-matter when reopening the same document', () => {
+  const storage = memoryStorage();
+  const doc1 = '---\nsource: alpha-doc.txt\nformat: text\n---\n\nAlpha local content';
+  const doc2 = '---\nsource: alpha-reopen.txt\nformat: text\n---\n\nAlpha local content';
+  const doc3 = '---\nsource: alpha-reopen.txt\nformat: text\n---\n\nBeta local content';
+  const first = claimLocalDocExport(doc1, 10_000, true, { storage });
+  assert.ok(first);
+  assert.equal(claimLocalDocExport(doc2, 20_000, true, { storage }), null);
+  const second = claimLocalDocExport(doc3, 30_000, true, { storage });
+  assert.ok(second);
+  assert.notEqual(second.receipt, first.receipt);
+});
