@@ -15,6 +15,7 @@ import { useCookieConsent } from '../cookie-consent';
 declare const __STUDIO_WORKER_URL__: string;
 
 import { pdfCoverage } from '@/lib/studio-pdf';
+import { claimLocalDocExport } from '@/lib/export-dedupe';
 
 type WorkerResult = {markdown:string; format:string; tokens:number; unit_noun:string; units:number; source_units:SourceUnit[]; ms:number};
 type WorkerMessage = {id:number} & ({outcome:'ok'; result:WorkerResult} | {outcome:'start-error' | 'read-error'});
@@ -122,9 +123,10 @@ export default function DocumentStudio(props: { locale: Locale }) {
   function exportReceipt(output: Result | null | undefined) {
     if (output?.sourceKind !== 'local_file' || outputReady() !== output || !output.markdown.trim() || !consent.analyticsAllowed()) return;
     return () => {
-      if (outputReady() !== output || exported.has(output)) return;
+      if (outputReady() !== output || exported.has(output) || !consent.analyticsAllowed()) return;
       exported.add(output);
-      consent.trackBehavioral('docs_exported', {method:'clipboard'});
+      const claimed = claimLocalDocExport(output.markdown, Date.now(), true);
+      if (claimed) consent.trackDocsExported(claimed.receipt);
     };
   }
 

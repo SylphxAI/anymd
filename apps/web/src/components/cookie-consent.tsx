@@ -12,6 +12,7 @@ import { fullAdConsent } from '@/lib/google-ads';
 import { checkoutParameters } from '@/lib/funnel';
 import type { EntrySurface } from '@/lib/entry-surface';
 import { parseSignupSignal, signupCookie, type SignupSignal } from '@/lib/signup';
+import { clearExportDedupe } from '@/lib/export-dedupe';
 
 type SignalBrowser = ReturnType<typeof createSignalBrowser>;
 const CookieContext = createContext<{
@@ -23,6 +24,7 @@ const CookieContext = createContext<{
   analyticsAllowed: () => boolean;
   beginCheckout: (currency: string, entrySurface: EntrySurface, checkoutIntent: string) => Promise<void>;
   trackBehavioral: (...event: BehavioralEvent) => void;
+  trackDocsExported: (receipt: string) => void;
 }>();
 
 function migrateChoice() {
@@ -137,12 +139,13 @@ export function CookieConsent(props: ParentProps) {
       setAds(undefined);
       stopGoogle();
       active = undefined;
+      if (!allowed) clearExportDedupe();
       clearGoogleCookies(!allowed);
       // Executed tags may still own callbacks. Never send a denied-mode ping.
       if (canReload) location.reload();
       return;
     }
-    if (!allowed) { lastSignalPath = undefined; pendingSignup = undefined; clearGoogleCookies(true); return; }
+    if (!allowed) { lastSignalPath = undefined; pendingSignup = undefined; clearExportDedupe(); clearGoogleCookies(true); return; }
     if (!active) {
       if (consent.ad_storage === 'denied') clearGoogleCookies(false);
       startGoogle(consent, pathname);
@@ -203,6 +206,7 @@ export function CookieConsent(props: ParentProps) {
     })();
     canReload = persisted;
     if (!persisted) signal.setConsent('denied');
+    if (next === 'reject' || !persisted) clearExportDedupe();
     writeMeasurementCookie(consentKey, persisted ? next : 'reject', 31_536_000);
     setChanged(value => value + 1);
     close();
@@ -259,6 +263,14 @@ export function CookieConsent(props: ParentProps) {
       trackBehavioral(consent, route.pathname, ...event);
       const parameters = behavioralParameters(...event);
       if (parameters) void signal?.track({eventName:event[0], properties:{...parameters, path:analyticsPath(route.pathname)}});
+    },
+    trackDocsExported(receipt: string) {
+      const signal = browser();
+      const consent = signal?.getConsent();
+      if (!receipt || !hasChoice() || consent?.analytics_storage !== 'granted') return;
+      trackBehavioral(consent, route.pathname, 'docs_exported', {method:'clipboard'});
+      const parameters = behavioralParameters('docs_exported', {method:'clipboard'});
+      if (parameters) void signal?.track({eventName:'docs_exported', eventId:'docs_exported:' + receipt, properties:{...parameters, path:analyticsPath(route.pathname)}});
     },
     analyticsAllowed() {
       changed();
