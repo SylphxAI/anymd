@@ -17,11 +17,13 @@ fn headings_ignore_code_and_keep_utf8_offsets() {
 fn outline_ranges_align_with_the_utf8_canonical_body() {
     let units = [
         Unit {
+            page_status: None,
             number: 1,
             label: "chapter 一".into(),
             markdown: "\u{3000}# 中文\n\nRésumé 😀\n".into(),
         },
         Unit {
+            page_status: None,
             number: 2,
             label: "chapter 二".into(),
             markdown: "# 二\n\n## 日本語\n\n本文".into(),

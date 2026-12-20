@@ -6,6 +6,7 @@ pub struct Unit {
     /// Marker label: "page 3", "slide 2", "sheet Revenue", "chapter 4: …".
     pub label: String,
     pub markdown: String,
+    pub page_status: Option<anymd_pdf::PageStatus>,
 }
 
 /// Facts needed to index and render a document, independent of its source adapter.

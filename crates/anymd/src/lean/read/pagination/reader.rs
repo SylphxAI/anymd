@@ -39,6 +39,7 @@ pub(in crate::lean) fn read_opened(
     let mut next = None;
     let mut used = 0usize;
     let mut visible = 0usize;
+    let mut failures = Vec::new();
     let mut scanned: Vec<u32> = Vec::new();
     let chunk_size = if opened.is_paged() {
         PAGE_CHUNK
@@ -56,6 +57,9 @@ pub(in crate::lean) fn read_opened(
             let Some((clip_start, clip_end)) = clip_bounds(navigation.as_ref(), &unit) else {
                 continue;
             };
+            if unit.page_status == Some(anymd_core::markdown_layout::PageStatus::ExtractionError) {
+                failures.push(unit.number);
+            }
             let mut skip = match cursor {
                 Some(cursor) if cursor.page == unit.number => {
                     cursor.offset.min(unit.markdown.len())
@@ -139,13 +143,26 @@ pub(in crate::lean) fn read_opened(
         }
     }
 
-    finish(
+    failures.retain(|number| shown.binary_search(number).is_ok());
+    if !failures.is_empty() && failures.len() == shown.len() && next.is_none() {
+        return failed(
+            &opened.label,
+            format!("Text extraction failed on pages {failures:?}"),
+        );
+    }
+    let mut result = finish(
         opened,
         body,
         &shown,
-        &scanned,
+        (&scanned, &failures),
         visible,
         next,
         first_call && navigation.is_none(),
-    )
+    );
+    if !failures.is_empty() {
+        result
+            .header
+            .push(("failed_pages".into(), format!("{failures:?}")));
+    }
+    result
 }

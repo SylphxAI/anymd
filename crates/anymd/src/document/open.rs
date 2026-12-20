@@ -21,6 +21,7 @@ impl Opened {
             .into_iter()
             .enumerate()
             .map(|(index, section)| Unit {
+                page_status: None,
                 number: index as u32 + 1,
                 label: format!("section {}", index + 1),
                 markdown: format!("# {}\n\n{}", section.label, section.markdown),

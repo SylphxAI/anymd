@@ -20,15 +20,22 @@ pub fn convert(bytes: &[u8], filename: &str) -> Result<String, JsError> {
 pub fn convert_detailed(bytes: &[u8], filename: &str) -> Result<String, JsError> {
     let document = open_for_wasm(bytes, filename).map_err(|message| JsError::new(&message))?;
     let markdown = document.render_markdown(filename);
-    let value = serde_json::json!({
+    let mut value = serde_json::json!({
         "format": document.format,
         "title": document.title,
         "units": document.units.len(),
         "unit_noun": document.unit_noun,
         "tokens": estimate_tokens(&markdown),
         "markdown": markdown,
-        "source_units": document.units.iter().map(|unit| serde_json::json!({"label": unit.label, "text": unit.markdown})).collect::<Vec<_>>(),
+        "source_units": document.units.iter().map(|unit| {
+            let mut item = serde_json::json!({"label": unit.label, "text": unit.markdown});
+            if let Some(status) = unit.page_status { item["status"] = status.as_str().into(); }
+            item
+        }).collect::<Vec<_>>(),
     });
+    if document.paged {
+        value["failed_pages"] = serde_json::json!(document.failed_pages());
+    }
     Ok(value.to_string())
 }
 
@@ -47,7 +54,14 @@ pub fn version() -> String {
 /// Rust-side entry (also used by native tests).
 pub fn convert_markdown(bytes: &[u8], filename: &str) -> Result<String, String> {
     let document = open_for_wasm(bytes, filename)?;
-    Ok(document.render_markdown(filename))
+    let markdown = document.render_markdown(filename);
+    if markdown.is_empty() && !document.failed_pages().is_empty() {
+        return Err(format!(
+            "Text extraction failed on pages {:?}",
+            document.failed_pages()
+        ));
+    }
+    Ok(markdown)
 }
 
 fn open_for_wasm(bytes: &[u8], filename: &str) -> Result<OpenedDocument, String> {

@@ -163,6 +163,11 @@ pub(crate) fn read_text_with_evidence(
     {
         return Ok((format!("{}\n", crate::ocr_vlm::SETUP_NOTICE), true, None));
     }
+    if !render.front_matter {
+        if let Some((_, pages)) = read.header.iter().find(|(key, _)| key == "failed_pages") {
+            eprintln!("anymd: {source}: text extraction failed on pages {pages}");
+        }
+    }
     let mut out = if render.front_matter || read.error.is_some() {
         front_matter(&read.header)
     } else {

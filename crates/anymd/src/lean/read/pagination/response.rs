@@ -29,7 +29,7 @@ pub(super) fn finish(
     opened: &Opened,
     mut body: String,
     shown: &[u32],
-    scanned: &[u32],
+    (scanned, failures): (&[u32], &[u32]),
     visible: usize,
     next: Option<Cursor>,
     show_outline: bool,
@@ -70,6 +70,7 @@ pub(super) fn finish(
         }
     }
     if opened.format == "pdf"
+        && failures.is_empty()
         && scanned.is_empty()
         && !shown.is_empty()
         && visible < shown.len() * 20

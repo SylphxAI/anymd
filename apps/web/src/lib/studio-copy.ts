@@ -17,6 +17,7 @@ const studio = {
     readError: 'Couldn’t read this document. Check its format, or try the same file with the native CLI.',
     startError: 'The browser converter could not start. Try again or use the native CLI.',
     openError: 'Couldn’t open this file. Try again or choose another.',
+    failedPdf: (pages: number[]) => 'Could not extract text from pages: ' + pages.join(', ') + '.',
     emptyPdf: 'No selectable text found in this PDF.',
     partialPdf: (missing: string[], pages: number) =>
       'Partial conversion: No selectable text found on ' + (missing.length <= 3
@@ -65,6 +66,7 @@ const studio = {
     readError: '無法讀取這份文件。請確認檔案格式，或用本機 CLI 開啟同一個檔案。',
     startError: '瀏覽器無法啟動轉檔工具。請再試一次，或改用本機 CLI。',
     openError: '無法開啟這個檔案。請再試一次，或選擇其他檔案。',
+    failedPdf: (pages: number[]) => '無法擷取以下頁面的文字：' + pages.join('、') + '。',
     emptyPdf: '這份 PDF 沒有可選取的文字。',
     partialPdf: (missing: string[], pages: number) =>
       '部分轉檔結果：' + (missing.length <= 3

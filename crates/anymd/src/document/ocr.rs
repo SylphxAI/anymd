@@ -185,6 +185,9 @@ pub(super) fn ocr_candidates(
         units
             .iter()
             .enumerate()
+            .filter(|(_, unit)| {
+                unit.page_status != Some(markdown_layout::PageStatus::ExtractionError)
+            })
             .filter(|(_, unit)| image_only.contains(&unit.number))
             .map(|(index, _)| index)
             .collect()
@@ -192,6 +195,9 @@ pub(super) fn ocr_candidates(
         units
             .iter()
             .enumerate()
+            .filter(|(_, unit)| {
+                unit.page_status != Some(markdown_layout::PageStatus::ExtractionError)
+            })
             .filter(|(_, unit)| visible_chars(&unit.markdown) < SPARSE_PAGE_CHARS)
             .map(|(index, _)| index)
             .collect()

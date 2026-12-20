@@ -1,3 +1,4 @@
+use crate::PageStatus;
 use pdf_extract::Document;
 
 use crate::blocks::{layout_page, Block};
@@ -64,6 +65,10 @@ pub fn pdf_to_markdown_with_images(
                 .collect();
         }
     }
+    Ok(render_pages(doc, raw, total))
+}
+
+fn render_pages(doc: &Document, raw: Vec<crate::extract::RawPage>, total: u32) -> MarkdownDocument {
     let body_size = body_font_size(&raw);
     let repeated = repeated_margin_lines(&raw);
     let mut heading_sizes = Vec::<f64>::new();
@@ -74,7 +79,7 @@ pub fn pdf_to_markdown_with_images(
             Ok(glyphs) => {
                 let links = crate::links::on_page(doc, page_ids[&page.number]);
                 let mut blocks = layout_page(glyphs, page, body_size, &repeated, &links);
-                if page.invisible_layer {
+                if page.invisible_layer && !blocks.is_empty() {
                     blocks.insert(
                         0,
                         Block::Comment("text layer: invisible, over page image".into()),
@@ -82,7 +87,7 @@ pub fn pdf_to_markdown_with_images(
                 }
                 blocks
             }
-            Err(message) => vec![Block::Comment(message.clone())],
+            Err(_) => Vec::new(),
         };
         for block in &blocks {
             if let Block::Paragraph { size, text, .. } = block {
@@ -91,29 +96,108 @@ pub fn pdf_to_markdown_with_images(
                 }
             }
         }
-        laid_out.push((page.number, blocks));
+        laid_out.push((page.number, blocks, page.glyphs.as_ref().err().cloned()));
     }
     let levels = heading_levels(&heading_sizes);
     let mut first_heading = None;
     let pages = laid_out
         .into_iter()
-        .map(|(number, blocks)| MarkdownPage {
-            number,
-            markdown: {
-                let mut heading = None;
-                let markdown = render_blocks(&blocks, body_size, &levels, &mut heading);
-                if number == 1 {
-                    first_heading = heading;
-                }
-                markdown
-            },
+        .map(|(number, blocks, diagnostic)| {
+            let mut heading = None;
+            let markdown = render_blocks(&blocks, body_size, &levels, &mut heading);
+            if number == 1 {
+                first_heading = heading;
+            }
+            let status = if diagnostic.is_some() {
+                PageStatus::ExtractionError
+            } else if markdown.trim().is_empty() {
+                PageStatus::Empty
+            } else {
+                PageStatus::Ok
+            };
+            MarkdownPage {
+                number,
+                markdown,
+                status,
+                diagnostic,
+            }
         })
         .collect();
     let title = info_title(doc).or(first_heading);
-    Ok(MarkdownDocument {
+    MarkdownDocument {
         title,
         page_count: total,
         pages,
         outline: outline(doc),
-    })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blank_and_scan_are_empty() {
+        let mut doc =
+            crate::load_document_bytes(include_bytes!("../../../test/fixtures/scanned-page.pdf"))
+                .unwrap();
+        let page = doc.get_pages()[&2];
+        doc.get_object_mut(page)
+            .unwrap()
+            .as_dict_mut()
+            .unwrap()
+            .remove(b"Contents");
+        let result = pdf_to_markdown(&doc, Some(&[1, 2])).unwrap();
+        assert_eq!(result.pages.len(), 2);
+        for page in result.pages {
+            assert_eq!(page.status, PageStatus::Empty);
+            assert!(page.diagnostic.is_none());
+        }
+    }
+
+    #[test]
+    fn isolates_page_failures() {
+        let mut doc =
+            crate::load_document_bytes(include_bytes!("../../../test/fixtures/sample.pdf"))
+                .unwrap();
+        let page = doc.get_pages()[&1];
+        let parent = doc
+            .get_dictionary(page)
+            .unwrap()
+            .get(b"Parent")
+            .unwrap()
+            .as_reference()
+            .unwrap();
+        let mut kids = vec![page.into()];
+        for _ in 0..2 {
+            let copy = doc.get_object(page).unwrap().clone();
+            kids.push(doc.add_object(copy).into());
+        }
+        let pages = doc.get_object_mut(parent).unwrap().as_dict_mut().unwrap();
+        pages.set("Kids", kids);
+        pages.set("Count", 3);
+        let mut raw = extract_pages(&doc, &[1, 2, 3]);
+        raw[1].glyphs = Err("simulated failure".into());
+        let result = render_pages(&doc, raw, 3);
+        assert!(
+            result.pages[1].markdown.is_empty(),
+            "{}",
+            result.pages[1].markdown
+        );
+        assert_eq!(
+            result
+                .pages
+                .iter()
+                .filter(|p| p.status == PageStatus::ExtractionError)
+                .map(|p| p.number)
+                .collect::<Vec<_>>(),
+            [2]
+        );
+        assert_eq!(
+            result.pages[1].diagnostic.as_deref(),
+            Some("simulated failure")
+        );
+        assert!(!result.pages[0].markdown.is_empty());
+        assert_eq!(result.pages[0].markdown, result.pages[2].markdown);
+    }
 }

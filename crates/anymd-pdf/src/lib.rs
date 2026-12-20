@@ -6,7 +6,7 @@
 //! items, and pipe tables → one Markdown string per page.
 //!
 //! Pages are extracted in parallel and each page is isolated: a page that
-//! fails to parse becomes a marker comment instead of failing the document.
+//! fails to parse reports its own status instead of failing the document.
 
 mod blocks;
 mod convert;
@@ -41,7 +41,7 @@ pub use crate::rows::{infer_word_spaces, SpacingGlyph};
 #[cfg(test)]
 use crate::scanned::{image_only_page, scanned_page};
 pub use crate::scanned::{image_only_pages, scanned_pages};
-pub use crate::types::{MarkdownDocument, MarkdownPage, PdfDocument};
+pub use crate::types::{MarkdownDocument, MarkdownPage, PageStatus, PdfDocument};
 
 pub(crate) const MAX_GLYPHS_PER_PAGE: usize = 400_000;
 pub(crate) const MAX_WORKERS: usize = 8;

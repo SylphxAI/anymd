@@ -14,6 +14,8 @@ import { useCookieConsent } from '../cookie-consent';
 
 declare const __STUDIO_WORKER_URL__: string;
 
+import { pdfCoverage } from '@/lib/studio-pdf';
+
 type WorkerResult = {markdown:string; format:string; tokens:number; unit_noun:string; units:number; source_units:SourceUnit[]; ms:number};
 type WorkerMessage = {id:number} & ({outcome:'ok'; result:WorkerResult} | {outcome:'start-error' | 'read-error'});
 type Result = WorkerResult & {sourceKind: ConversionSource; sourceBytes: number; markdownBytes: number};
@@ -56,16 +58,16 @@ export default function DocumentStudio(props: { locale: Locale }) {
   const pdfTextCoverage = createMemo(() => {
     const output = result();
     if (output?.format !== 'pdf') return;
-    const missing = output.source_units.filter(unit => !unit.text.trim()).map(unit => unit.label);
-    return { pages: output.source_units.length, missing };
+    return pdfCoverage(output.source_units);
   });
   const noSelectableText = () => {
     const coverage = pdfTextCoverage();
-    return coverage !== undefined && coverage.missing.length === coverage.pages;
+    return coverage !== undefined && !coverage.exportable;
   };
   const pdfTextNotice = createMemo(() => {
     const coverage = pdfTextCoverage();
     if (!coverage) return;
+    if (coverage.failed.length) return t().failedPdf(coverage.failed);
     if (noSelectableText()) return t().emptyPdf;
     if (coverage.missing.length) return t().partialPdf(coverage.missing, coverage.pages);
   });
@@ -118,7 +120,7 @@ export default function DocumentStudio(props: { locale: Locale }) {
   // Snapshot the conversion before awaiting clipboard permission. A browser
   // download click cannot establish that the user actually saved a file.
   function exportReceipt(output: Result | null | undefined) {
-    if (output?.sourceKind !== 'local_file' || !output.markdown.trim() || !consent.analyticsAllowed()) return;
+    if (output?.sourceKind !== 'local_file' || outputReady() !== output || !output.markdown.trim() || !consent.analyticsAllowed()) return;
     return () => {
       if (outputReady() !== output || exported.has(output)) return;
       exported.add(output);

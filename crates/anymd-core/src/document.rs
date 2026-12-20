@@ -69,6 +69,14 @@ pub struct OpenedDocument {
 }
 
 impl OpenedDocument {
+    pub fn failed_pages(&self) -> Vec<u32> {
+        self.units
+            .iter()
+            .filter(|u| u.page_status == Some(anymd_pdf::PageStatus::ExtractionError))
+            .map(|u| u.number)
+            .collect()
+    }
+
     fn info<'a>(&'a self, source: &'a str) -> DocumentInfo<'a> {
         DocumentInfo {
             source: if source.is_empty() { "input" } else { source },
@@ -95,7 +103,14 @@ impl OpenedDocument {
             header.retain(|(existing, _)| *existing != key);
             header.push((key, info.total.to_string()));
         }
-        let mut out = front_matter(&header, &[]);
+        let failed = self.failed_pages();
+        if !failed.is_empty() {
+            if self.units.iter().all(|u| u.markdown.trim().is_empty()) {
+                return String::new();
+            }
+            header.push(("failed_pages".into(), format!("{failed:?}")));
+        }
+        let mut out = front_matter(&header, &["failed_pages"]);
         for unit in &self.units {
             if markers {
                 out.push_str(&crate::outline::unit_marker(&unit.label));
@@ -104,7 +119,7 @@ impl OpenedDocument {
             out.push_str("\n\n");
         }
         let total = self.units.len();
-        if self.paged && total > 0 {
+        if self.paged && failed.is_empty() && total > 0 {
             let visible = self
                 .units
                 .iter()
@@ -208,6 +223,7 @@ fn open_pdf(bytes: &[u8]) -> Result<OpenedDocument, OpenError> {
 impl From<MarkdownPage> for Unit {
     fn from(page: MarkdownPage) -> Self {
         Self {
+            page_status: Some(page.status),
             number: page.number,
             label: format!("page {}", page.number),
             markdown: page.markdown,
@@ -220,6 +236,7 @@ pub fn units_from_sections(sections: Vec<Section>) -> Vec<Unit> {
         .into_iter()
         .enumerate()
         .map(|(index, section)| Unit {
+            page_status: None,
             number: index as u32 + 1,
             label: section.label,
             markdown: section.markdown,
@@ -231,6 +248,7 @@ pub fn units_from_sections(sections: Vec<Section>) -> Vec<Unit> {
 pub fn scanned_pdf_pages(doc: &PdfDocument, units: &[Unit]) -> Vec<u32> {
     let blank: Vec<_> = units
         .iter()
+        .filter(|unit| unit.page_status != Some(anymd_pdf::PageStatus::ExtractionError))
         .filter(|unit| !unit.markdown.chars().any(char::is_alphanumeric))
         .map(|unit| unit.number)
         .collect();

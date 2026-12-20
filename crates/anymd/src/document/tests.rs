@@ -28,6 +28,7 @@ fn margin_scan_candidates_ignore_emitted_image_reference_length() {
     // Enlarging the page puts the painted scan below the 80% whole-page
     // image threshold; exporting it adds more than 24 visible path chars.
     let reference = Unit {
+        page_status: None,
         number: 1,
         label: "page 1".into(),
         markdown: "![image](/cache/images/01234567890123456789012345678901234567.png)".into(),
@@ -45,6 +46,7 @@ fn margin_scan_candidates_ignore_emitted_image_reference_length() {
     assert!(ocr_candidates(&[reference], &doc, false).is_empty());
     // Page 2 of the fixture has a native text line over its raster image.
     let native = Unit {
+        page_status: None,
         number: 2,
         label: "page 2".into(),
         markdown: "Title".into(),

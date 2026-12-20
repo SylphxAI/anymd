@@ -12,5 +12,5 @@ pub(crate) use pdf::scan_marker;
 pub(crate) use text::read_text_with_evidence;
 
 pub(super) fn front_matter(header: &[(String, String)]) -> String {
-    anymd_core::outline::front_matter(header, &["scanned_pages"])
+    anymd_core::outline::front_matter(header, &["scanned_pages", "failed_pages"])
 }

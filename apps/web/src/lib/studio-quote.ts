@@ -1,4 +1,4 @@
-export type SourceUnit = { label: string; text: string };
+export type SourceUnit = { label: string; text: string; status?: 'ok' | 'empty' | 'extraction_error' };
 export type QuoteMatch = { label: string; before: string; matched: string; after: string };
 
 const clean = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').trim();
