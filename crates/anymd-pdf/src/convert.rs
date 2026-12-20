@@ -67,11 +67,13 @@ pub fn pdf_to_markdown_with_images(
     let body_size = body_font_size(&raw);
     let repeated = repeated_margin_lines(&raw);
     let mut heading_sizes = Vec::<f64>::new();
+    let page_ids = doc.get_pages();
     let mut laid_out = Vec::with_capacity(raw.len());
     for page in &raw {
         let blocks = match &page.glyphs {
             Ok(glyphs) => {
-                let mut blocks = layout_page(glyphs, page, body_size, &repeated);
+                let links = crate::links::on_page(doc, page_ids[&page.number]);
+                let mut blocks = layout_page(glyphs, page, body_size, &repeated, &links);
                 if page.invisible_layer {
                     blocks.insert(
                         0,

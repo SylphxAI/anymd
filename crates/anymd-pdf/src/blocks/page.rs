@@ -15,6 +15,7 @@ pub(crate) fn layout_page(
     page: &RawPage,
     body: f64,
     repeated: &HashSet<String>,
+    links: &[crate::links::Link],
 ) -> Vec<Block> {
     let (ruled, glyphs) = ruled_tables(&page.rules, glyphs.to_vec());
     let mut segments = Vec::new();
@@ -30,6 +31,7 @@ pub(crate) fn layout_page(
         !(in_margin(segment, page)
             && (repeated.contains(&margin_key(&segment.text)) || is_page_number(&segment.text)))
     });
+    crate::links::apply(links, &mut segments);
     // Each ruled table takes part in reading order as one placeholder.
     for (index, table) in ruled.iter().enumerate() {
         segments.push(Segment {

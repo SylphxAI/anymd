@@ -4,11 +4,11 @@ use pdf_extract::{Document, LoadOptions, Object, ObjectId};
 
 use crate::LayoutError;
 
-/// Objects that text layout never reads: link and widget annotations and the
+/// Objects that text layout never reads: non-link annotations and the
 /// tagged-PDF structure tree. A tagged book carries tens of thousands of them
 /// (about 130 MB of the 142 MB heap for the 492-page NIST SP 800-53r5), so
 /// they are dropped while the file is parsed instead of held until the end.
-/// Layout reads page content, fonts, images, the outline and the Info title
+/// Layout reads page content, links, fonts, images, the outline and the Info title
 /// only; none of those reach these objects.
 ///
 /// lopdf keeps the object in place when it is read directly and takes the
@@ -26,7 +26,7 @@ fn keep_for_layout(id: ObjectId, object: &mut Object) -> Option<(ObjectId, Objec
                     || (dict.has(b"Subtype") && dict.has(b"Rect"))
             }
         };
-        if droppable {
+        if droppable && name(b"Subtype") != Some(b"Link") {
             return None;
         }
     }
@@ -38,8 +38,8 @@ fn layout_options() -> LoadOptions {
 }
 
 /// Drop every object that cannot be reached from the trailer. Once the
-/// annotations and the structure tree are gone, what only they pointed at
-/// (link actions and destinations, the structure parent tree) is dead weight
+/// unused annotations and the structure tree are gone, what only they pointed at
+/// (unused actions and destinations, the structure parent tree) is dead weight
 /// too, and the page tree, fonts, images and outline are all reached from the
 /// trailer, so layout never looks for anything else. A trailer without a
 /// reachable `/Root` leaves the document as it is.
@@ -65,6 +65,15 @@ fn prune_unreachable(doc: &mut Document) {
         .for_each(|(_, value)| visit(value, &mut stack));
     let mut reached = std::collections::HashSet::new();
     while let Some(id) = stack.pop() {
+        // Only now can indirect actions be resolved. Leave internal links
+        // and their destinations out of the retained object graph.
+        if let Some(item @ Object::Dictionary(dict)) = doc.objects.get(&id) {
+            if matches!(dict.get(b"Subtype").and_then(Object::as_name), Ok(b"Link"))
+                && crate::links::parse(doc, item).is_none()
+            {
+                continue;
+            }
+        }
         if !reached.insert(id) {
             continue;
         }

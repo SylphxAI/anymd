@@ -13,6 +13,7 @@ mod convert;
 mod error;
 mod extract;
 mod images;
+mod links;
 mod load;
 mod margins;
 mod metadata;
