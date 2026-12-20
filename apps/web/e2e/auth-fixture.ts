@@ -1,5 +1,12 @@
 import { serve } from 'bun';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return '{' + entries.map(([k, v]) => JSON.stringify(k) + ':' + canonicalJson(v)).join(',') + '}';
+}
+const signLiveOpsManifestPayload = (manifest: unknown, salt: string) => createHmac('sha256', salt).update(canonicalJson(manifest)).digest('hex');
 import { fixtureApp, fixtureAuth, fixtureLegacySession, fixtureMoneyParent, fixturePublishable, fixtureSecret, fixtureTenant, providerAuthorize } from './origins';
 
 const tickets = new Map<string, {is_new_user?: boolean}>();
@@ -19,9 +26,29 @@ const checkoutMetadata = new Map<string, unknown>();
 const bindings = new Map<string, unknown[]>();
 const checkoutBatches = new Map<string, unknown[]>();
 const fixtureUser = 'usr_fixture001';
-serve({ hostname: '127.0.0.1', port: 3031, tls:{cert:process.env.NITRO_SSL_CERT, key:process.env.NITRO_SSL_KEY}, async fetch(request: Request) {
+const fixturePort = Number(process.env.ANYMD_FIXTURE_PORT ?? 3031);
+const appOrigin = process.env.ANYMD_APP_ORIGIN ?? fixtureApp;
+const authOrigin = process.env.ANYMD_FIXTURE_ORIGIN ?? fixtureAuth;
+const liveOpsSalt = process.env.GROWTH_LIVEOPS_SIGNING_SALT ?? '';
+const liveOpsKey = process.env.GROWTH_LIVEOPS_SERVER_KEY ?? '';
+let liveOpsVersion = 7;
+const liveOpsExposures: unknown[] = [];
+serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SSL_CERT, key:process.env.NITRO_SSL_KEY}, async fetch(request: Request) {
   const url = new URL(request.url);
   if (url.pathname === '/health') return new Response('ok');
+  if (liveOpsSalt && liveOpsKey) {
+    if (url.pathname === '/test/liveops-reset' && request.method === 'POST') { liveOpsVersion = 7; liveOpsExposures.length = 0; return Response.json({ ok: true }); }
+    if (url.pathname === '/test/liveops-version' && request.method === 'POST') { const body = await request.json() as { version?: number }; liveOpsVersion = Number(body.version ?? 7); return Response.json({ version: liveOpsVersion }); }
+    if (url.pathname === '/test/liveops-exposures') return Response.json(liveOpsExposures);
+    if (url.pathname === '/v1/liveops/runtime/manifest' && request.method === 'GET' && request.headers.get('authorization') === 'Bearer ' + liveOpsKey) {
+      const manifest = { product_slug: 'anymd', manifest_version: liveOpsVersion, currency: 'USD', holdout_bps: 0, list_price_parity_locked: true, layers: [{ layer_id: 'pricing-offer', knobs: [{ knob_id: 'pricing.offerEmphasis', arms: [{ arm_key: 'value_proof', weight_bps: 10000 }] }] }] };
+      return Response.json({ manifest, signature: signLiveOpsManifestPayload(manifest, liveOpsSalt) });
+    }
+    if (url.pathname === '/v1/liveops/runtime/funnel-events' && request.method === 'POST' && request.headers.get('authorization') === 'Bearer ' + liveOpsKey) {
+      liveOpsExposures.push(await request.json());
+      return Response.json({ ok: true });
+    }
+  }
   if (url.pathname === '/v1/whoami' && request.method === 'GET' &&
       request.headers.get('accept') === 'application/json' &&
       request.headers.get('authorization') === 'Bearer ' + ['sylphx', 'sk', 'test', 'fixture'].join('_')) {
@@ -53,7 +80,7 @@ serve({ hostname: '127.0.0.1', port: 3031, tls:{cert:process.env.NITRO_SSL_CERT,
   if (url.pathname === '/v1/client/oauth/google/start' && url.searchParams.get('session_mode') === 'server' &&
       request.headers.get('authorization') === 'Bearer ' + fixturePublishable) {
     const callback = new URL(url.searchParams.get('redirect_url')!);
-    if (![fixtureApp, 'https://anymd.sylphx.com', 'https://web-5645d7.sylphx.app'].includes(callback.origin) || callback.pathname !== '/api/auth/callback') return new Response(null, {status:400});
+    if (![appOrigin, fixtureApp, 'https://anymd.sylphx.com', 'https://web-5645d7.sylphx.app'].includes(callback.origin) || callback.pathname !== '/api/auth/callback') return new Response(null, {status:400});
     callback.searchParams.set('auth_ticket', issueTicket(request));
     return Response.redirect(providerAuthorize + '?' + new URLSearchParams({fixture_callback:callback.href}), 303);
   }
@@ -99,11 +126,11 @@ serve({ hostname: '127.0.0.1', port: 3031, tls:{cert:process.env.NITRO_SSL_CERT,
   if (url.pathname === '/v1/client/config' && request.headers.get('authorization') === 'Bearer ' + fixturePublishable) {
     return Response.json(request.headers.get('user-agent') !== 'anymd-test-no-passwordless' ? {
       instance,
-      social: [{ provider: 'google', credentials: 'shared' }, {provider:'apple', credentials:'shared'}, {provider:'github', credentials:'custom', start_url:fixtureAuth + '/oauth/github/start'}],
+      social: [{ provider: 'google', credentials: 'shared' }, {provider:'apple', credentials:'shared'}, {provider:'github', credentials:'custom', start_url:authOrigin + '/oauth/github/start'}],
       methods: { passkey: true, email_otp: true, password: true, sign_up: true },
     } : {
       instance,
-      social: [{ provider: 'google', credentials: 'shared' }, {provider:'apple', credentials:'shared'}, {provider:'github', credentials:'custom', start_url:fixtureAuth + '/oauth/github/start'}],
+      social: [{ provider: 'google', credentials: 'shared' }, {provider:'apple', credentials:'shared'}, {provider:'github', credentials:'custom', start_url:authOrigin + '/oauth/github/start'}],
       methods: { passkey: false, email_otp: false, password: true, sign_up: true },
     });
   }
@@ -136,7 +163,7 @@ serve({ hostname: '127.0.0.1', port: 3031, tls:{cert:process.env.NITRO_SSL_CERT,
         return Response.json({ step: 'email_otp', flow, expires_in: 600 });
       }
       if (url.pathname === '/v1/client/continue/verify' && body.flow === flow && body.code === '123456') return Response.json({ticket:issueTicket(request)});
-      if (url.pathname === '/v1/client/sign-in/passkey/begin' && body.rp_id === 'localhost' && body.origin === fixtureApp) {
+      if (url.pathname === '/v1/client/sign-in/passkey/begin' && body.rp_id === 'localhost' && body.origin === appOrigin) {
         const id = randomBytes(16).toString('base64url');
         const challenge = randomBytes(32).toString('base64url');
         challenges.set(id, challenge);
@@ -145,7 +172,7 @@ serve({ hostname: '127.0.0.1', port: 3031, tls:{cert:process.env.NITRO_SSL_CERT,
       if (url.pathname === '/v1/client/sign-in/passkey/verify' && body.session_mode === 'server') {
         const challenge = challenges.get(body.challenge_id);
         const data = JSON.parse(Buffer.from(body.client_data_json, 'base64url').toString());
-        if (challenge && data.challenge === challenge && data.origin === fixtureApp &&
+        if (challenge && data.challenge === challenge && data.origin === appOrigin &&
             data.type === 'webauthn.get' && body.credential_id && body.signature && body.authenticator_data) {
           challenges.delete(body.challenge_id);
           return Response.json({ticket:issueTicket(request)});

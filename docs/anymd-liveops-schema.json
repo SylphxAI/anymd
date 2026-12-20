@@ -1,0 +1,35 @@
+{
+  "product_slug": "anymd",
+  "enabled": true,
+  "vertical": "developer_tools",
+  "currency": "USD",
+  "holdout_bps": 1000,
+  "explore_floor_bps": 1000,
+  "objective_profile": "net_cash_ltv",
+  "list_price_parity_locked": true,
+  "allow_org_meta_priors": false,
+  "allow_vertical_benchmarks": false,
+  "geo_calendar_enabled": false,
+  "moment_radar_enabled": false,
+  "guardrails": {
+    "min_gross_margin_bps": 7000,
+    "min_d7_retention_bps": 0,
+    "rollback_alpha": 0.05
+  },
+  "layers": [
+    {
+      "layer_id": "pricing-offer",
+      "knobs": [
+        {
+          "knob_id": "pricing.offerEmphasis",
+          "kind": "discrete_variant",
+          "default_variant": "control",
+          "variants": [
+            "control",
+            "value_proof"
+          ]
+        }
+      ]
+    }
+  ]
+}

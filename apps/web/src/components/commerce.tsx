@@ -55,16 +55,40 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
   const [consent, setConsent] = createSignal(false);
   const [pending, setPending] = createSignal(false);
   const [notice, setNotice] = createSignal('');
+  const [offerState, setOfferState] = createSignal<{ variant: string; version: number | null }>({ variant: 'control', version: null });
   const priceLabel = (code: Currency) => formatPrice(proAmount(code), code, props.locales);
   createEffect(on([() => props.currency, entrySurface], () => {
     intent = undefined;
     setConsent(false);
   }, {defer:true}));
+  createEffect(() => {
+    const currency = props.currency;
+    if (!analytics.analyticsAllowed()) {
+      setOfferState({ variant: 'control', version: null });
+      return;
+    }
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    void fetch('/api/anymd/liveops-offer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currency, analyticsGranted: true }),
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok || controller.signal.aborted) return;
+        const body = await res.json() as { exposed?: boolean; variant?: string; manifestVersion?: number | null };
+        if (!controller.signal.aborted) {
+          setOfferState({ variant: body.exposed && typeof body.variant === 'string' ? body.variant : 'control', version: body.exposed && typeof body.manifestVersion === 'number' ? body.manifestVersion : null });
+        }
+      })
+      .catch(() => { /* LiveOps presentation is optional and never blocks checkout */ });
+  });
   const user = () => {
     const state = session();
     return state && state !== 'error' && state.user;
   };
-  return <div class="stack checkout-stack">
+  return <div class="stack checkout-stack" data-offer-variant={offerState().variant} data-offer-version={offerState().version ?? undefined}>
     <div class="checkout-price">{!zh() && <div class="eyebrow">ONE-TIME PAYMENT</div>}<div class="price">{priceLabel(props.currency)}</div><p class="muted">{props.locale !== 'en' ? pricingCopy[props.locale].oneTime : 'Tax included. No subscription.'}</p></div>
     <label><span class="mb-1 block text-sm font-semibold">{currencyLabel()}</span><select class="field" aria-label={currencyLabel()} disabled={!hydrated() || pending()} onChange={(event) => {
       const code = event.currentTarget.value;
