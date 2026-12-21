@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Reconcile the exact anymd crate versions in dependency order. --list prints
-# the manifest set; --plan reports whether any version is missing, without
+# the manifest set; --package verifies the archives; --plan reports whether any version is missing, without
 # requiring OIDC. Only the publish invocation uses the short-lived token.
 set -euo pipefail
 
 CRATES=(anymd-oar-ocr-vl anymd-adobe-cmap-parser anymd-pdf-extract anymd-pdf anymd-formats anymd-core anymd-ocr-vlm anymd)
 mode=${1:-}
 case "$mode" in
-  ''|--list|--plan) ;;
-  *) echo "usage: $0 [--list|--plan]" >&2; exit 2 ;;
+  ''|--list|--package|--plan) ;;
+  *) echo "usage: $0 [--list|--package|--plan]" >&2; exit 2 ;;
 esac
 
 metadata=$(cargo metadata --no-deps --format-version 1)
@@ -19,6 +19,24 @@ for crate in "${CRATES[@]}"; do
   if [ "$mode" = --list ]; then echo "$crate $version"; fi
 done
 if [ "$mode" = --list ]; then exit 0; fi
+
+# Cargo cannot package files outside the crate. Verify and publish from
+# the same disposable workspace, with the canonical catalogue inside anymd.
+with_catalogue() (
+  stage=$(mktemp -d)
+  trap 'rm -rf -- "$stage"' EXIT
+  cp -R Cargo.toml Cargo.lock README.md LICENSE .cargo crates vendor "$stage/"
+  cp config/money-catalogue.json "$stage/crates/anymd/"
+  cd "$stage"
+  "$@"
+)
+
+if [ "$mode" = --package ]; then
+  # Keep the archives and build cache in the original target directory.
+  target=$(jq -er '.target_directory' <<< "$metadata")
+  with_catalogue cargo package --locked --target-dir "$target" "${CRATES[@]/#/-p}"
+  exit 0
+fi
 
 response=$(mktemp)
 trap 'rm -f -- "$response"' EXIT
@@ -82,16 +100,7 @@ elif [ "${#missing[@]}" -gt 0 ]; then
     version=${versions[$index]}
     echo "publishing $crate $version"
     if [ "$crate" = anymd ]; then
-      # Cargo cannot package files outside the crate. Stage the canonical
-      # catalogue in a disposable workspace, never in the working tree.
-      (
-        stage=$(mktemp -d)
-        trap 'rm -rf -- "$stage"' EXIT
-        cp -R Cargo.toml Cargo.lock README.md LICENSE .cargo crates vendor "$stage/"
-        cp config/money-catalogue.json "$stage/crates/anymd/"
-        cd "$stage"
-        cargo publish --locked --registry crates-io -p "$crate"
-      )
+      with_catalogue cargo publish --locked --registry crates-io -p "$crate"
     else
       cargo publish --locked --registry crates-io -p "$crate"
     fi
