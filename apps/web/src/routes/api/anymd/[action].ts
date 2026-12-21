@@ -10,6 +10,7 @@ import { purchaseConversion } from '@/lib/purchase-conversion';
 import { moneyCall } from '@/lib/money-http';
 import { bindAtCheckout } from '@/lib/checkout-binding';
 import { liveOpsMetadata } from '@/lib/liveops-metadata';
+import { clearOfferPinCookie, hasOfferPinCookie, presentPricingOffer, resolveCheckoutLiveOps } from '@/lib/liveops-offer';
 import { checkoutAnalyticsAllowed, reportCheckoutStarted } from '@/lib/signal-server';
 
 export async function GET({request, params}: APIEvent) {
@@ -29,6 +30,16 @@ export async function POST({request, params, locals}: APIEvent) {
   try {
     const data = await sameOriginJson(request);
     const {action} = params;
+    if (action === 'liveops-offer') {
+      if (!isCurrency(data.currency)) throw new HttpError(400, 'invalid_request');
+      const presented = await presentPricingOffer(request, data.currency, data.analyticsGranted);
+      return json({
+        exposed: presented.exposed,
+        variant: presented.variant,
+        manifestVersion: presented.manifestVersion,
+        currency: presented.currency,
+      }, 200, presented.setCookie ? { 'Set-Cookie': presented.setCookie } : {});
+    }
     if (action === 'recover-legacy') {
       const cfg = moneyConfig(request);
       if (!cfg) throw new HttpError(503, 'billing_unconfigured');
@@ -56,11 +67,13 @@ export async function POST({request, params, locals}: APIEvent) {
       const entrySurface = knownEntrySurface(data.entrySurface) ?? 'pricing';
       const cancel = new URLSearchParams({checkout:'cancelled', currency});
       if (entrySurface !== 'pricing') cancel.set('entry_surface', entrySurface);
+      const analyticsAllowed = checkoutAnalyticsAllowed(request, data.analyticsGranted);
+      const pinnedLiveOps = resolveCheckoutLiveOps(request, data.analyticsGranted, currency);
       // The BFF has already authenticated this exact subject. The privileged
       // server door alone may carry merchant-owned hosted waiver policy.
       const result = await moneyCall(ctx.money, 'checkout_sessions', keyForMoney, {
         subject, line_items:[{price:price.key, quantity:1}], currency_code:currency,
-        metadata:{entry_surface:entrySurface, ...liveOpsMetadata(locals, checkoutAnalyticsAllowed(request, data.analyticsGranted))},
+        metadata:{entry_surface:entrySurface, ...liveOpsMetadata(pinnedLiveOps ? { ...(locals as object), servedLiveOps: pinnedLiveOps } : locals, analyticsAllowed)},
         success_url:`${origin}/pro/thanks?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url:`${origin}/pricing?${cancel}`,
         consent_collection:{terms_required:true, terms_text:consentText, terms_version:consentVersion},
@@ -72,8 +85,8 @@ export async function POST({request, params, locals}: APIEvent) {
       const prefix = ctx.money.parent + '/checkout_sessions/';
       const id = typeof result.name === 'string' && result.name.startsWith(prefix) ? result.name.slice(prefix.length) : '';
       void reportCheckoutStarted(request, data.analyticsGranted, id, currency, entrySurface);
-      await bindAtCheckout(request, id, data);
-      return json({url, gpc:resolveEffectiveConsent({storedChoice:'granted'}, request.headers).analytics_storage === 'denied'});
+      if (analyticsAllowed) await bindAtCheckout(request, id, data);
+      return json({url, gpc:resolveEffectiveConsent({storedChoice:'granted'}, request.headers).analytics_storage === 'denied'}, 200, !analyticsAllowed && hasOfferPinCookie(request) ? { 'Set-Cookie': clearOfferPinCookie(request) } : {});
     }
     if (action === 'billing-portal') {
       const jwt = await ctx.accessToken();
