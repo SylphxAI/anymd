@@ -27,21 +27,31 @@ function signedEnvelope(version: number, overrides: Record<string, unknown> = {}
     product_slug: 'anymd',
     manifest_version: version,
     currency: 'USD',
-    holdout_bps: 1000,
+    holdout_bps: 0,
     list_price_parity_locked: true,
     layers: [{
       layer_id: 'pricing-offer',
       knobs: [{
         knob_id: 'pricing.offerEmphasis',
         arms: [
-          { arm_key: 'control', weight_bps: 5000 },
-          { arm_key: 'value_proof', weight_bps: 5000 },
+          { arm_key: 'control', weight_bps: 0 },
+          { arm_key: 'value_proof', weight_bps: 10000 },
         ],
       }],
     }],
     ...overrides,
   };
   return JSON.stringify({ manifest, signature: signLiveOpsManifestPayload(manifest, SALT) });
+}
+
+const assignment = {
+  in_holdout: false,
+  assignments: { 'pricing.offerEmphasis': { layer_id: 'pricing-offer', kind: 'discrete_variant', arm_key: 'value_proof' } },
+};
+
+function signedDecision(version: number, overrides: Record<string, unknown> = {}) {
+  const decision = { ...assignment, manifest_version: version, list_price_parity_locked: true, ...overrides };
+  return Response.json({ ...decision, signature: signLiveOpsManifestPayload(decision, SALT) });
 }
 
 function extractCookiePair(setCookie: string | undefined): string {
@@ -69,9 +79,10 @@ test('preserves originally exhibited offer version across mid-session manifest u
       assert.equal((init?.headers as Record<string, string>)?.Authorization, 'Bearer ' + SERVER_KEY);
       return new Response(signedEnvelope(liveVersion), { status: 200 });
     }
+    if (url.includes('/manifest?subject_id=')) return signedDecision(liveVersion);
     if (url.endsWith('/v1/liveops/runtime/funnel-events')) {
       exposures.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-      return new Response('{}', { status: 200 });
+      return Response.json({ ...assignment, accepted: true });
     }
     throw new Error('unexpected url: ' + url);
   }) as typeof fetch;
@@ -83,6 +94,7 @@ test('preserves originally exhibited offer version across mid-session manifest u
   });
   const firstDisplay = await presentPricingOffer(initialReq, 'USD', true, { env: ENV, send: mockFetch, nowMs: t0 });
   assert.equal(firstDisplay.exposed, true);
+  assert.equal(firstDisplay.variant, 'value_proof');
   assert.equal(firstDisplay.manifestVersion, 7);
   assert.equal(firstDisplay.currency, 'USD');
   assert.equal(firstDisplay.reusedPin, false);
@@ -144,9 +156,10 @@ test('unexhibited, rejected, GPC, and tampered cookies emit zero exposures and z
   // Rejected consent clears existing pin and never calls Growth.
   const rejectedReq = new Request('https://anymd.sylphx.com/api/anymd/liveops-offer', {
     method: 'POST',
-    headers: { Cookie: consentKey + '=reject; ' + validCookie },
+    headers: { Cookie: consentKey + '=analytics; ' + validCookie },
   });
   const rejRes = await presentPricingOffer(rejectedReq, 'USD', false, { env: ENV, send: countingFetch, nowMs: nowSec * 1000 });
+  assert.equal(rejRes.manifestVersion, null);
   assert.equal(rejRes.exposed, false);
   assert.equal(rejRes.variant, 'control');
   assert.equal(rejRes.setCookie, clearOfferPinCookie(rejectedReq));
@@ -158,6 +171,8 @@ test('unexhibited, rejected, GPC, and tampered cookies emit zero exposures and z
     headers: { Cookie: consentKey + '=all; ' + validCookie, 'Sec-GPC': '1' },
   });
   const gpcRes = await presentPricingOffer(gpcReq, 'USD', true, { env: ENV, send: countingFetch, nowMs: nowSec * 1000 });
+  assert.equal(gpcRes.variant, 'control');
+  assert.equal(gpcRes.manifestVersion, null);
   assert.equal(gpcRes.exposed, false);
   assert.equal(gpcRes.setCookie, clearOfferPinCookie(gpcReq));
   assert.equal(resolveCheckoutLiveOps(gpcReq, true, 'USD', { env: ENV, nowSec }), undefined);
@@ -176,3 +191,34 @@ test('unexhibited, rejected, GPC, and tampered cookies emit zero exposures and z
   assert.equal(readPinnedOffer(new Request('https://anymd.sylphx.com/', { headers: { Cookie: validCookie + '; ' + validCookie } }), SALT, nowSec), null);
   assert.ok(offerPinCookieName);
 });
+
+for (const [failure, reply] of Object.entries({
+  'assignment unavailable': () => new Response(null, { status: 503 }),
+  'assignment rejected': () => signedDecision(7, { accepted: false }),
+  'assignment unsigned': () => Response.json(assignment),
+  'assignment stale': () => signedDecision(8),
+  'assignment missing': () => signedDecision(7, { assignments: {} }),
+  'exposure unavailable': () => new Response(null, { status: 503 }),
+  'exposure timeout': () => { throw new Error('timeout'); },
+  'exposure malformed': () => new Response('oops'),
+  'exposure unconfirmed': () => Response.json(assignment),
+  'exposure rejected': () => Response.json({ ...assignment, accepted: false }),
+  'exposure excluded': () => Response.json({ ...assignment, accepted: true, excluded: true }),
+  'exposure mismatched': () => Response.json({ ...assignment, accepted: true, in_holdout: true }),
+})) {
+  test(failure + ' returns unpinned control', async () => {
+    resetLiveOpsManifestCacheForTest();
+    const calls: string[] = [];
+    const send = (async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      if (url.searchParams.has('mode')) return new Response(signedEnvelope(7));
+      const stage = url.searchParams.has('subject_id') ? 'assignment' : 'exposure';
+      calls.push(stage);
+      return failure.startsWith(stage) ? reply() : signedDecision(7);
+    }) as typeof fetch;
+    const request = new Request('https://anymd.sylphx.com/pricing', { headers: { Cookie: consentKey + '=analytics' } });
+    const result = await presentPricingOffer(request, 'USD', true, { env: ENV, send });
+    assert.deepEqual(calls, failure.startsWith('assignment') ? ['assignment'] : ['assignment', 'exposure']);
+    assert.deepEqual(result, { exposed: false, variant: 'control', manifestVersion: null, currency: 'USD', reusedPin: false });
+  });
+}
