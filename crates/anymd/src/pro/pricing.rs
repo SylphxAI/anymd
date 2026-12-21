@@ -79,7 +79,7 @@ mod tests {
     #[test]
     fn all_displayed_amounts_round_trip_to_catalogue_minor_units() {
         let raw = std::fs::read_to_string("../../config/money-catalogue.json")
-            .or_else(|_| std::fs::read_to_string("src/pro/money-catalogue.json"))
+            .or_else(|_| std::fs::read_to_string("money-catalogue.json"))
             .unwrap();
         let catalogue: serde_json::Value = serde_json::from_str(&raw).unwrap();
         let price = &catalogue["spec"]["products"][0]["prices"][0];

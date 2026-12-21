@@ -1,8 +1,8 @@
 use serde_json::Value;
 use std::{env, fs, path::Path};
 
-// Only display order and symbols live here. Cargo packages the src symlink as
-// a regular file; prefer the original in checkouts (including Windows).
+// Only display order and symbols live here. The publish script stages the
+// catalogue inside the crate for standalone crates.io builds.
 const DISPLAY: [(&str, &str); 16] = [
     ("USD", "US$"),
     ("HKD", "HK$"),
@@ -27,7 +27,7 @@ fn main() {
     let path = if source.is_file() {
         source
     } else {
-        Path::new("src/pro/money-catalogue.json")
+        Path::new("money-catalogue.json")
     };
     println!("cargo:rerun-if-changed={}", path.display());
     let catalogue: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();

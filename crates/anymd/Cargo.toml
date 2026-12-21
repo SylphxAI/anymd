@@ -9,7 +9,7 @@ homepage.workspace = true
 description = "anymd: any file to clean Markdown for AI agents. Pure-Rust MCP server + CLI binary for @sylphx/anymd"
 authors.workspace = true
 readme.workspace = true
-include = ["src/**/*", "Cargo.toml", "tests/worker_lifecycle.rs", "tests/worker_lifecycle.py"]
+include = ["build.rs", "money-catalogue.json", "src/**/*", "Cargo.toml", "tests/worker_lifecycle.rs", "tests/worker_lifecycle.py"]
 keywords = ["mcp", "pdf", "rmcp", "agent"]
 categories = ["command-line-utilities"]
 
