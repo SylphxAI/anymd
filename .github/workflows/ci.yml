@@ -23,7 +23,7 @@ jobs:
   # Gate 1: static-and-policy (zero untrusted PR code execution with elevated read scopes).
   static-and-policy:
     name: static-and-policy
-    if: ${{ github.repository_id == '960549454' && github.event.repository.visibility == 'public' }}
+    if: ${{ github.repository_id == '960549454' && github.repository_visibility == 'public' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -105,11 +105,11 @@ jobs:
         uses: SylphxAI/.github/.github/actions/brand@main
 
       - name: Check added lines for plain language
-        if: steps.tree.outputs.short-circuit != 'true' && github.event_name != 'merge_group'
+        if: steps.tree.outputs.short-circuit != 'true'
         uses: SylphxAI/.github/.github/actions/plain-language@main
 
       - name: Non-v7 ids on added lines (owner standards/identifiers.md)
-        if: steps.tree.outputs.short-circuit != 'true' && github.event_name != 'merge_group'
+        if: steps.tree.outputs.short-circuit != 'true'
         uses: SylphxAI/.github/.github/actions/identifiers@main
 
       - name: Added lines send chat through Notify
@@ -176,8 +176,10 @@ jobs:
           restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
+        env:
+          ACTOR: ${{ github.actor }}
         run: |
-          if [[ "${{ github.actor }}" == "dependabot[bot]" ]]; then
+          if [[ "$ACTOR" == "dependabot[bot]" ]]; then
             bun install
           else
             bun install --frozen-lockfile
@@ -347,6 +349,7 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           SHORT_CIRCUIT: ${{ needs.static-and-policy.outputs.short-circuit || 'false' }}
           CODE: ${{ needs.static-and-policy.outputs.code || 'true' }}
+          NAVIGATION: ${{ needs.static-and-policy.outputs.navigation || 'false' }}
           MCP_IMAGE: ${{ needs.static-and-policy.outputs.mcp-image || 'false' }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
@@ -354,15 +357,16 @@ jobs:
             --argjson needs "$NEEDS" \
             --arg sc "$SHORT_CIRCUIT" \
             --arg code "$CODE" \
+            --arg nav "$NAVIGATION" \
             --arg mcp "$MCP_IMAGE" \
             --arg ev "$EVENT_NAME" '
             def ok($k): $needs[$k].result == "success";
             def ok_or_skip($k): $needs[$k].result == "success" or $needs[$k].result == "skipped";
             ok("static-and-policy")
             and ok("formal-proofs")
-            and (if ($sc == "true" or $code != "true") then ok_or_skip("real-contracts") and ok_or_skip("scale-and-chaos") and ok_or_skip("plugin-scan") else ok("real-contracts") and ok("scale-and-chaos") and ok("plugin-scan") end)
-            and (if ($sc == "true" or $mcp != "true") then ok_or_skip("e2e-and-live-truth") else ok("e2e-and-live-truth") end)
-            and ok_or_skip("navigation")
+            and (if ($sc == "true" or $code == "false") then ok_or_skip("real-contracts") and ok_or_skip("scale-and-chaos") and ok_or_skip("plugin-scan") else ok("real-contracts") and ok("scale-and-chaos") and ok("plugin-scan") end)
+            and (if ($sc == "true" or $mcp == "false") then ok_or_skip("e2e-and-live-truth") else ok("e2e-and-live-truth") end)
+            and (if ($sc != "true" and $ev == "pull_request" and $nav == "true") then ok("navigation") else ok_or_skip("navigation") end)
             and (if $ev == "workflow_dispatch" then ok("suite") else ok_or_skip("suite") end)
           '
 

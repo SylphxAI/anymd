@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "entries": [
     {
       "path": "crates/anymd-formats/src/epub/tests.rs",
