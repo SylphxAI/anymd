@@ -67,6 +67,9 @@ tokio-util = { version = "0.7.20", features = ["rt"] }
 # (see anymd-core).
 ureq = { version = "3.5.2", default-features = false, features = ["rustls", "gzip", "json"] }
 
+[build-dependencies]
+serde_json = "1.0.154"
+
 [dev-dependencies]
 tower = { version = "0.5.3", features = ["util"] }
 

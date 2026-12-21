@@ -1,7 +1,7 @@
 use mcp_kit::licence::{self, LicencePolicy, MoneyCheckout};
 
 use super::license::{policy, test_policy};
-use super::pricing::{format_currency_price, pre_checkout_disclosure};
+use super::pricing::{format_currency_price, pre_checkout_disclosure, DEFAULT_CURRENCY};
 
 pub(super) fn checkout() -> MoneyCheckout {
     MoneyCheckout::from_docs_toml(include_str!("../money_docs.toml"), "pro")
@@ -105,13 +105,13 @@ pub(super) fn run_with(
             if !is_json {
                 use std::io::{IsTerminal, Write};
                 let interactive = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
-                let mut chosen = selected_currency.unwrap_or("USD");
+                let mut chosen = selected_currency.unwrap_or(DEFAULT_CURRENCY);
                 eprintln!("{}", pre_checkout_disclosure(chosen));
                 if interactive
                     && selected_currency.is_none()
                     && !dispatch_args.iter().any(|a| a == "--accept-terms")
                 {
-                    eprint!("Currency [USD]: ");
+                    eprint!("Currency [{DEFAULT_CURRENCY}]: ");
                     let _ = std::io::stderr().flush();
                     let mut input = String::new();
                     if std::io::stdin().read_line(&mut input).is_ok() {
