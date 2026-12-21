@@ -1,0 +1,8 @@
+name = "limits"
+
+[[lean_lib]]
+name = "Spec"
+
+[[lean_exe]]
+name = "limits-oracle"
+root = "Main"

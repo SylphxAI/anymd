@@ -42,7 +42,7 @@ jobs:
         if: github.event_name == 'merge_group'
         uses: SylphxAI/.github/.github/actions/main-red-gate@main
         with:
-          mode: observe
+          mode: enforce
 
       - id: tree
         uses: SylphxAI/.github/.github/actions/tree-verified-check@main
@@ -122,12 +122,12 @@ jobs:
         if: steps.tree.outputs.short-circuit != 'true'
         uses: SylphxAI/.github/.github/actions/secret-scan@main
 
-  # Gate 2: formal-proofs (manifest opt-out verified).
+  # Gate 2: formal-proofs.
   formal-proofs:
     name: formal-proofs
     needs: [static-and-policy]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -137,16 +137,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify formal opt-out manifest
+      - name: Install pinned Lean toolchain
         if: needs.static-and-policy.outputs.short-circuit != 'true'
+        working-directory: ${{ runner.temp }}
         run: |
-          python3 - <<'PY'
-          import pathlib, tomllib
-          ci = tomllib.loads(pathlib.Path("sylphx.toml").read_text(encoding="utf-8")).get("ci", {})
-          reason = ci.get("formal_reason")
-          assert ci.get("formal") == "none" and isinstance(reason, str) and reason.strip(), ci
-          print("formal-proofs: manifest opt-out verified")
-          PY
+          curl --retry 3 -fsSL https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o lean.tar.zst
+          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          echo "$PWD/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+      - name: Prove conversion bounds and compare the native oracle with Rust
+        if: needs.static-and-policy.outputs.short-circuit != 'true'
+        run: formal/limits/verify.sh
 
   # Gate 3: real-contracts (isolated PR Bun/Python/Money/ASR checks; contents: read only).
   real-contracts:
