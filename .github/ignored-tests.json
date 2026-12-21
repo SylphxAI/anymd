@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "path": "crates/anymd-formats/src/epub/tests.rs",
+      "test": "production_cumulative_output_limit",
+      "reason": "Executed explicitly via --exact --ignored in Gate 4 (scale-and-chaos) conversion-limit measurement.",
+      "reviewed_at": "2026-12-21",
+      "expires_at": "2027-03-19"
+    },
+    {
+      "path": "crates/anymd-formats/tests/video_timeline.rs",
+      "test": "hard_cut_nonzero_pts_audio_offset_overlap_and_real_frame_timestamp",
+      "reason": "Requires real FFmpeg on disposable CI runner; executed in verify.yml video suite.",
+      "reviewed_at": "2026-12-21",
+      "expires_at": "2027-03-19"
+    },
+    {
+      "path": "crates/anymd-formats/tests/video_timeline.rs",
+      "test": "vfr_frame_is_first_decodable_after_request_not_nominal_fps",
+      "reason": "Requires real FFmpeg on disposable CI runner; executed in verify.yml video suite.",
+      "reviewed_at": "2026-12-21",
+      "expires_at": "2027-03-19"
+    },
+    {
+      "path": "crates/anymd-formats/tests/video_timeline.rs",
+      "test": "continuous_scene_bounded_window_and_no_frame_after_media_end",
+      "reason": "Requires real FFmpeg on disposable CI runner; executed in verify.yml video suite.",
+      "reviewed_at": "2026-12-21",
+      "expires_at": "2027-03-19"
+    },
+    {
+      "path": "crates/anymd/src/pro/tests.rs",
+      "test": "buy_loopback_child",
+      "reason": "Child-process helper spawned directly by buy_loopback_contract test.",
+      "reviewed_at": "2026-12-21",
+      "expires_at": "2027-03-19"
+    }
+  ]
+}
