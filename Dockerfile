@@ -6,6 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends cmake \
 COPY Cargo.toml Cargo.lock rust-toolchain.toml README.md LICENSE ./
 COPY .cargo ./.cargo
 COPY crates ./crates
+COPY config/money-catalogue.json ./config/
 COPY vendor ./vendor
 RUN cargo build --release --locked -p anymd --bin anymd
 

@@ -81,7 +81,20 @@ elif [ "${#missing[@]}" -gt 0 ]; then
     crate=${CRATES[$index]}
     version=${versions[$index]}
     echo "publishing $crate $version"
-    cargo publish --locked --registry crates-io -p "$crate"
+    if [ "$crate" = anymd ]; then
+      # Cargo cannot package files outside the crate. Stage the canonical
+      # catalogue in a disposable workspace, never in the working tree.
+      (
+        stage=$(mktemp -d)
+        trap 'rm -rf -- "$stage"' EXIT
+        cp -R Cargo.toml Cargo.lock README.md LICENSE .cargo crates vendor "$stage/"
+        cp config/money-catalogue.json "$stage/crates/anymd/"
+        cd "$stage"
+        cargo publish --locked --registry crates-io -p "$crate"
+      )
+    else
+      cargo publish --locked --registry crates-io -p "$crate"
+    fi
     wait_for_publication "$crate" "$version"
   done
 fi

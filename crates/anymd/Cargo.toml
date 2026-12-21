@@ -9,7 +9,7 @@ homepage.workspace = true
 description = "anymd: any file to clean Markdown for AI agents. Pure-Rust MCP server + CLI binary for @sylphx/anymd"
 authors.workspace = true
 readme.workspace = true
-include = ["src/**/*", "Cargo.toml", "tests/worker_lifecycle.rs", "tests/worker_lifecycle.py"]
+include = ["build.rs", "money-catalogue.json", "src/**/*", "Cargo.toml", "tests/worker_lifecycle.rs", "tests/worker_lifecycle.py"]
 keywords = ["mcp", "pdf", "rmcp", "agent"]
 categories = ["command-line-utilities"]
 
@@ -66,6 +66,9 @@ tokio-util = { version = "0.7.20", features = ["rt"] }
 # `json` for the region-analysis HTTP provider; `rustls` and `gzip` as before
 # (see anymd-core).
 ureq = { version = "3.5.2", default-features = false, features = ["rustls", "gzip", "json"] }
+
+[build-dependencies]
+serde_json = "1.0.154"
 
 [dev-dependencies]
 tower = { version = "0.5.3", features = ["util"] }
