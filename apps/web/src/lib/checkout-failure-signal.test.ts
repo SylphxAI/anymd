@@ -147,6 +147,15 @@ test('only a Money refusal of an authorized checkout create sends an optional ch
   const created = await submit(request(), 200, {url:'https://checkout.stripe.com/c/pay/fixture', gpc:false});
   assert.ok(calls.includes(signal + '/v1/events/attribution_bindings'));
   assert.deepEqual(created.map(batch => batch.events[0].event_name), ['checkout_started']);
+  // A checkout still succeeds without tracking, but even a denied binding would disclose its id.
+  for (const [req, gpc] of [
+    [request({}, {'Sec-GPC':'1'}), true],
+    [request({}, {Cookie:session + '; ' + consentKey + '=reject'}), false],
+    [request({analyticsGranted:false}), false],
+  ] as const) {
+    assert.deepEqual(await submit(req, 200, {url:'https://checkout.stripe.com/c/pay/fixture', gpc}), []);
+    assert.ok(!calls.includes(signal + '/v1/events/attribution_bindings'));
+  }
   moneyReply = () => Response.json({name, url:'https://processor.example.invalid/pay'});
   assert.deepEqual(await submit(request(), 502, {code:'billing_unavailable'}), []);
 });

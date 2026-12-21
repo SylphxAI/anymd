@@ -85,7 +85,7 @@ export async function POST({request, params, locals}: APIEvent) {
       const prefix = ctx.money.parent + '/checkout_sessions/';
       const id = typeof result.name === 'string' && result.name.startsWith(prefix) ? result.name.slice(prefix.length) : '';
       void reportCheckoutStarted(request, data.analyticsGranted, id, currency, entrySurface);
-      await bindAtCheckout(request, id, data);
+      if (analyticsAllowed) await bindAtCheckout(request, id, data);
       return json({url, gpc:resolveEffectiveConsent({storedChoice:'granted'}, request.headers).analytics_storage === 'denied'}, 200, !analyticsAllowed && hasOfferPinCookie(request) ? { 'Set-Cookie': clearOfferPinCookie(request) } : {});
     }
     if (action === 'billing-portal') {
