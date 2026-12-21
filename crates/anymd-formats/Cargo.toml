@@ -47,6 +47,7 @@ transcribe-cpp = { version = "=0.4.2", default-features = false, optional = true
 hound = { version = "3.5.1", optional = true }
 
 [features]
+lean-oracle = []
 # Local helper binaries (tesseract OCR, ffprobe/ffmpeg, bundled transcribe-cpp) and the
 # opt-in Qwen3 model download. Off for WebAssembly: images then report
 # metadata only and media the sniffed container.
@@ -56,3 +57,7 @@ native = ["dep:tempfile", "dep:wait-timeout", "dep:ureq", "dep:sha2", "dep:trans
 [dev-dependencies]
 tempfile = "3.27.0"
 rust_xlsxwriter = { version = "0.102.0", default-features = false }
+
+[[test]]
+name = "lean_differential"
+required-features = ["lean-oracle"]

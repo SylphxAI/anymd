@@ -107,21 +107,16 @@ mod tests {
 
     #[test]
     fn cumulative_boundaries_and_sticky_refusal() {
-        let mut limits = Limits::default();
-        limits.charge(MAX_INFLATED_BYTES - 1, false).unwrap();
-        limits.charge(1, false).unwrap();
-        let error = ConvertError::limit("inflated input", MAX_INFLATED_BYTES);
-        assert_eq!(limits.charge(1, false), Err(error.clone()));
-        assert_eq!(limits.read(&b""[..]), Err(error.clone()));
-        assert_eq!(limits.check(), Err(error));
+        let mut limits = Limits::with_inflated_limit(0);
+        let error = limits.inflated(1).unwrap_err();
+        assert_eq!(limits.read(&b""[..]), Err(error));
+    }
 
-        let mut limits = Limits::default();
-        limits.charge(MAX_OUTPUT_BYTES - 1, true).unwrap();
-        limits.output("a").unwrap();
-        assert_eq!(
-            limits.output("b"),
-            Err(ConvertError::limit("output", MAX_OUTPUT_BYTES))
-        );
+    #[test]
+    fn output_counts_utf8_bytes() {
+        let mut limits = Limits::with_output_limit(2);
+        limits.output("é").unwrap();
+        assert_eq!(limits.output("b"), Err(ConvertError::limit("output", 2)));
     }
 
     #[test]
@@ -133,5 +128,20 @@ mod tests {
             limits.read(&b"ab"[..]),
             Err(ConvertError::limit("inflated input", MAX_INFLATED_BYTES))
         );
+    }
+}
+
+/// Test bridge: expose counters without making the accounting API public.
+#[cfg(feature = "lean-oracle")]
+#[doc(hidden)]
+#[derive(Default)]
+pub struct Trace(Limits);
+
+#[cfg(feature = "lean-oracle")]
+impl Trace {
+    pub fn step(&mut self, n: usize, output: bool) -> (usize, usize, Result<(), ConvertError>) {
+        let result = self.0.charge(n, output);
+        assert_eq!(self.0.check(), result);
+        (self.0.output, self.0.inflated, result)
     }
 }
