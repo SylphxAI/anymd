@@ -1,173 +1,185 @@
-# Merge-queue gate (docs/optimistic-merge.md): fast lanes only; the heavy suite is verify.yml.
+# Merge-queue & PR 5-Gate CI (docs/optimistic-merge.md); heavy cross-OS suite stays in verify.yml.
 name: CI
 
 on:
-  workflow_dispatch:
-  merge_group:
   pull_request:
     branches:
       - main
     types: [opened, synchronize, reopened, ready_for_review, edited]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches:
+      - main
+  workflow_dispatch:
 
-# Least privilege for GITHUB_TOKEN (CodeQL actions/missing-workflow-permissions).
-permissions:
-  contents: read
-  actions: read
-  checks: read
-  pull-requests: read
+permissions: {}
 
 concurrency:
-  # Supersede obsolete runs of a pull request only; other events never cancel a running job.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Stop the line while the trunk's newest Verify run is red and its way back is in
-  # motion (docs/optimistic-merge.md). Merge groups only; ships in observe mode.
-  main-state:
-    if: ${{ github.repository_visibility == 'public' && (github.event_name == 'merge_group') }}
+  # Gate 1: static-and-policy (zero untrusted PR code execution with elevated read scopes).
+  static-and-policy:
+    name: static-and-policy
+    if: ${{ github.repository_id == '960549454' && github.repository_visibility == 'public' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+    outputs:
+      short-circuit: ${{ steps.tree.outputs.short-circuit || 'false' }}
+      base: ${{ steps.range.outputs.base || '' }}
+      code: ${{ steps.classify.outputs.code || 'true' }}
+      navigation: ${{ steps.classify.outputs.navigation || 'false' }}
+      mcp-image: ${{ steps.classify.outputs.mcp_image || 'false' }}
     steps:
-      - uses: SylphxAI/.github/.github/actions/main-red-gate@main # main
+      - id: main-state
+        if: github.event_name == 'merge_group'
+        uses: SylphxAI/.github/.github/actions/main-red-gate@main
         with:
           mode: observe
 
-  plain-language:
-    name: Plain language
-    if: ${{ github.repository_visibility == 'public' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
+      - id: tree
+        uses: SylphxAI/.github/.github/actions/tree-verified-check@main
+        with:
+          check-name: ci-ok
+
       - name: Checkout repository
+        if: steps.tree.outputs.short-circuit != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      - id: range
+        if: steps.tree.outputs.short-circuit != 'true'
+        uses: SylphxAI/.github/.github/actions/ci-range@main
+
+      - name: Classify changed files (--no-renames)
+        id: classify
+        if: steps.tree.outputs.short-circuit != 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE: ${{ steps.range.outputs.base || github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
+        run: |
+          python3 - <<'PY'
+          import os, subprocess
+          ev = os.environ["EVENT_NAME"]
+          base = os.environ["BASE"].strip()
+          code, nav, mcp = True, False, False
+          if ev == "pull_request" and base:
+              raw = subprocess.check_output(["git", "diff", "--name-only", "-z", "--no-renames", base, "HEAD", "--"])
+              files = [p.decode("utf-8", errors="surrogateescape") for p in raw.split(b"\0") if p]
+              skip_exact = {"LICENSE", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md"}
+              code = any(f not in skip_exact and not f.startswith(".github/ISSUE_TEMPLATE/") for f in files) if files else True
+              nav_paths = {"crates/anymd/src/outline.rs", "test/production/outline.contract.test.ts", "scripts/check-navigation-regression.py", ".github/workflows/navigation.yml"}
+              mcp_paths = {"Dockerfile", ".dockerignore", ".github/workflows/ci.yml"}
+              nav = any(f in nav_paths for f in files)
+              mcp = any(f in mcp_paths for f in files)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"code={'true' if code else 'false'}\n")
+              out.write(f"navigation={'true' if nav else 'false'}\n")
+              out.write(f"mcp_image={'true' if mcp else 'false'}\n")
+          PY
+
+      - name: Validate GitHub Actions workflows
+        if: steps.tree.outputs.short-circuit != 'true'
+        uses: SylphxAI/.github/.github/actions/workflow-lint@main
+        with:
+          contract-mode: enforce
+
+      - name: Stack and architecture conformance
+        if: steps.tree.outputs.short-circuit != 'true'
+        uses: SylphxAI/.github/.github/actions/stack-conformance@main
+        with:
+          auth-surface: full
+          base: ${{ steps.range.outputs.base || github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
+
+      - name: Brand home matches its masters
+        if: steps.tree.outputs.short-circuit != 'true'
+        uses: SylphxAI/.github/.github/actions/brand@main
 
       - name: Check added lines for plain language
-        uses: SylphxAI/.github/.github/actions/plain-language@main # main
-
-  identifiers:
-    name: Identifiers
-    if: ${{ github.repository_visibility == 'public' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
+        if: steps.tree.outputs.short-circuit != 'true'
+        uses: SylphxAI/.github/.github/actions/plain-language@main
 
       - name: Non-v7 ids on added lines (owner standards/identifiers.md)
-        uses: SylphxAI/.github/.github/actions/identifiers@main # main
-
-  chat-senders:
-    name: Chat senders
-    if: ${{ github.repository_visibility == 'public' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
+        if: steps.tree.outputs.short-circuit != 'true'
+        uses: SylphxAI/.github/.github/actions/identifiers@main
 
       - name: Added lines send chat through Notify
-        uses: SylphxAI/.github/.github/actions/chat-senders@main # main
+        if: steps.tree.outputs.short-circuit != 'true'
+        uses: SylphxAI/.github/.github/actions/chat-senders@main
         with:
           mode: fail
 
-  # Pull requests that only touch these files skip the heavy jobs; the required
-  # checks (ci-ok and every job name) still report. docs/** is not listed
-  # because CI builds the docs.
-  changes:
-    name: Changes
-    if: ${{ github.repository_visibility == 'public' }}
+      - name: Secret scan (ADR-6 security:secrets)
+        if: steps.tree.outputs.short-circuit != 'true'
+        uses: SylphxAI/.github/.github/actions/secret-scan@main
+
+  # Gate 2: formal-proofs (manifest opt-out verified).
+  formal-proofs:
+    name: formal-proofs
+    needs: [static-and-policy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
-    outputs:
-      code: ${{ steps.result.outputs.code }}
-      navigation: ${{ steps.nav.outputs.navigation || 'false' }}
-      mcp-image: ${{ steps.nav.outputs.mcp || 'false' }}
     steps:
-      - name: Changed files that need the full CI
-        id: filter
-        if: github.event_name == 'pull_request'
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+      - name: Checkout repository
+        if: needs.static-and-policy.outputs.short-circuit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          predicate-quantifier: every
-          filters: |
-            code:
-              - '**'
-              - '!LICENSE'
-              - '!CHANGELOG.md'
-              - '!CONTRIBUTING.md'
-              - '!SECURITY.md'
-              - '!.github/ISSUE_TEMPLATE/**'
+          persist-credentials: false
 
-      - name: Changed files that need focused checks
-        id: nav
-        if: github.event_name == 'pull_request'
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          filters: |
-            navigation:
-              - 'crates/anymd/src/outline.rs'
-              - 'test/production/outline.contract.test.ts'
-              - 'scripts/check-navigation-regression.py'
-              - '.github/workflows/navigation.yml'
-            mcp:
-              - Dockerfile
-              - .dockerignore
-              - .github/workflows/ci.yml
+      - name: Verify formal opt-out manifest
+        if: needs.static-and-policy.outputs.short-circuit != 'true'
+        run: |
+          python3 - <<'PY'
+          import pathlib, tomllib
+          ci = tomllib.loads(pathlib.Path("sylphx.toml").read_text(encoding="utf-8")).get("ci", {})
+          reason = ci.get("formal_reason")
+          assert ci.get("formal") == "none" and isinstance(reason, str) and reason.strip(), ci
+          print("formal-proofs: manifest opt-out verified")
+          PY
 
-      # Merge queue, manual and every other event always run everything.
-      - name: Decide
-        id: result
-        env:
-          FILTERED: ${{ steps.filter.outputs.code }}
-        run: echo "code=${FILTERED:-true}" >> "$GITHUB_OUTPUT"
-
-  # Fast checks: none of these compile the Rust workspace.
-  validate:
-    name: Validate Code Quality
-    needs: changes
-    if: ${{ github.repository_visibility == 'public' && (needs.changes.outputs.code == 'true') }}
+  # Gate 3: real-contracts (isolated PR Bun/Python/Money/ASR checks; contents: read only).
+  real-contracts:
+    name: real-contracts
+    needs: [static-and-policy]
+    if: needs.static-and-policy.outputs.short-circuit != 'true' && needs.static-and-policy.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Validate GitHub Actions workflows
-        uses: SylphxAI/.github/.github/actions/workflow-lint@main # main
         with:
-          contract-mode: enforce
-
-      - name: Brand home matches its masters
-        uses: SylphxAI/.github/.github/actions/brand@main # main
+          persist-credentials: false
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.4'
 
       - name: Cache Bun packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
+        env:
+          ACTOR: ${{ github.actor }}
         run: |
-          # Dependabot doesn't update bun.lock, so we can't use --frozen-lockfile for its PRs
-          if [[ "${{ github.actor }}" == "dependabot[bot]" ]]; then
+          if [[ "$ACTOR" == "dependabot[bot]" ]]; then
             bun install
           else
             bun install --frozen-lockfile
@@ -184,16 +196,19 @@ jobs:
 
       - name: Test Python API and benchmark harness without framework dependencies
         run: |
-          python3 -m unittest discover -s packages/pypi/tests -v
-          python3 -m unittest discover -s bench/navigation -p 'test_*.py' -v
-          python3 -m unittest discover -s bench -p 'test_*.py' -v
+          python3 -B -m unittest discover -s packages/pypi/tests -v
+          python3 -B -m unittest discover -s bench/navigation -p 'test_*.py' -v
+          python3 -B -m unittest discover -s bench -p 'test_*.py' -v
 
       - name: Test release recovery, Money contracts, and vendored crate checks
         run: |
-          python3 -m unittest discover -s scripts -p 'test_*.py'
+          python3 -B -m unittest discover -s scripts -p 'test_*.py'
+          python3 -B scripts/test-ensure-trusted-publishers.py -v
+
       - uses: SylphxAI/.github/.github/actions/money-access-verify@main
         with:
           test-only: 'true'
+
       - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@main
         with:
           test-only: 'true'
@@ -211,19 +226,22 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/asr-scoring"
           "$RUNNER_TEMP/asr-scoring/bin/pip" install jiwer==4.0.0 opencc-python-reimplemented==0.1.7 cn2an==0.5.24 kanjize==1.6.1
-          "$RUNNER_TEMP/asr-scoring/bin/python" -m unittest discover -s bench-asr -p test_report.py
+          "$RUNNER_TEMP/asr-scoring/bin/python" -B -m unittest discover -s bench-asr -p test_report.py
 
-  conversion-limits:
-    name: Conversion limits
-    needs: changes
-    if: ${{ github.repository_visibility == 'public' && (needs.changes.outputs.code == 'true') }}
+  # Gate 4: scale-and-chaos (bounded conversion limits + production output ceiling).
+  scale-and-chaos:
+    name: scale-and-chaos
+    needs: [static-and-policy]
+    if: needs.static-and-policy.outputs.short-circuit != 'true' && needs.static-and-policy.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # 1.100.0
         with:
           toolchain: '1.100.0'
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -245,47 +263,15 @@ jobs:
       - name: Check production library compilation
         run: cargo check --locked -p anymd-formats --no-default-features
 
-  security-secrets:
-    name: security:secrets
-    if: ${{ github.repository_visibility == 'public' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # full history for the new-commit range
-      - name: Secret scan (ADR-6 security:secrets)
-        uses: SylphxAI/.github/.github/actions/secret-scan@main # main
-
-  plugin-scan:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/plugin-scan.yml
-
-  navigation:
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.navigation == 'true'
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/navigation.yml
-
-  # Manual CI includes Verify. Pushes to main trigger Verify independently.
-  suite:
-    if: github.event_name == 'workflow_dispatch'
-    uses: ./.github/workflows/verify.yml
-    secrets: inherit
-
-  mcp-image:
-    name: Build and smoke-test the MCP image
-    needs: changes
-    if: needs.changes.outputs.mcp-image == 'true'
+  # Gate 5: e2e-and-live-truth (root Dockerfile build + MCP stdio smoke).
+  e2e-and-live-truth:
+    name: e2e-and-live-truth
+    needs: [static-and-policy, real-contracts]
+    if: needs.static-and-policy.outputs.short-circuit != 'true' && needs.static-and-policy.outputs.mcp-image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 18
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -319,34 +305,72 @@ jobs:
               assert server.wait(timeout=5) == 0
           PYTEST
 
-  # No new departure from the default stack (docs/stack-conformance.md in
-  # SylphxAI/.github): a backend service off Rust or a migration engine other
-  # than atlas fails unless .github/stack-departures.txt, which may only
-  # shrink, already lists it. Reads git objects only; a few seconds.
-  stack:
-    if: ${{ github.repository_visibility == 'public' }}
+  plugin-scan:
+    needs: [static-and-policy]
+    if: needs.static-and-policy.outputs.short-circuit != 'true' && needs.static-and-policy.outputs.code == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/plugin-scan.yml
+
+  navigation:
+    needs: [static-and-policy]
+    if: needs.static-and-policy.outputs.short-circuit != 'true' && github.event_name == 'pull_request' && needs.static-and-policy.outputs.navigation == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/navigation.yml
+
+  # Manual CI includes Verify. Pushes to main trigger Verify independently.
+  suite:
+    needs: [static-and-policy]
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+    uses: ./.github/workflows/verify.yml
+    secrets: inherit
+
+  # Single top-level required verdict publishing exact check name `ci-ok`.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [static-and-policy, formal-proofs, real-contracts, scale-and-chaos, e2e-and-live-truth, plugin-scan, navigation, suite]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-      - uses: SylphxAI/.github/.github/actions/stack-conformance@main # main
-        with:
-          auth-surface: full
-          base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
+      - name: Require all 5 gates and triggered lanes
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          SHORT_CIRCUIT: ${{ needs.static-and-policy.outputs.short-circuit || 'false' }}
+          CODE: ${{ needs.static-and-policy.outputs.code || 'true' }}
+          NAVIGATION: ${{ needs.static-and-policy.outputs.navigation || 'false' }}
+          MCP_IMAGE: ${{ needs.static-and-policy.outputs.mcp-image || 'false' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          jq -en \
+            --argjson needs "$NEEDS" \
+            --arg sc "$SHORT_CIRCUIT" \
+            --arg code "$CODE" \
+            --arg nav "$NAVIGATION" \
+            --arg mcp "$MCP_IMAGE" \
+            --arg ev "$EVENT_NAME" '
+            def ok($k): $needs[$k].result == "success";
+            def ok_or_skip($k): $needs[$k].result == "success" or $needs[$k].result == "skipped";
+            ok("static-and-policy")
+            and ok("formal-proofs")
+            and (if ($sc == "true" or $code == "false") then ok_or_skip("real-contracts") and ok_or_skip("scale-and-chaos") and ok_or_skip("plugin-scan") else ok("real-contracts") and ok("scale-and-chaos") and ok("plugin-scan") end)
+            and (if ($sc == "true" or $mcp == "false") then ok_or_skip("e2e-and-live-truth") else ok("e2e-and-live-truth") end)
+            and (if ($sc != "true" and $ev == "pull_request" and $nav == "true") then ok("navigation") else ok_or_skip("navigation") end)
+            and (if $ev == "workflow_dispatch" then ok("suite") else ok_or_skip("suite") end)
+          '
 
-  ci-ok:
-    name: ci-ok
-    if: ${{ github.repository_visibility == 'public' && (always() && !cancelled()) }}
-    needs: [main-state, changes, plain-language, identifiers, chat-senders, validate, security-secrets, conversion-limits, plugin-scan, navigation, suite, mcp-image, stack]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: SylphxAI/.github/.github/actions/needs-pass@main # main
+      - uses: SylphxAI/.github/.github/actions/ci-ok@main
         with:
           needs: ${{ toJSON(needs) }}
-          required: changes,stack
-          required-unless-merge-group: ${{ github.event_name == 'workflow_dispatch' && 'suite' || ' ' }}
+          required: static-and-policy

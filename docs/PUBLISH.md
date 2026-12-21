@@ -135,9 +135,9 @@ request and fails a package over 9 MB (the registry limit is 10 MB).
 
 Each crate needs a trusted-publisher record for `SylphxAI/anymd`, `release.yml`,
 environment `crates-io`. If records need repair, a crate owner can check them
-on crates.io or dispatch `ensure-trusted-publishers.yml` from `main` using a
-setup-only `CARGO_REGISTRY_TOKEN` with the trusted-publishing scope. The setup
-workflow reads back each record and reports `created`, `present` or an error.
+on crates.io or run `scripts/ensure-trusted-publishers.py` locally with a
+setup-only `CARGO_REGISTRY_TOKEN` with the trusted-publishing scope. The script
+reads back each record and reports `created`, `present` or an error.
 Revoke and remove that setup credential afterward. The release workflow does
 not read it. Missing publishing authority fails the release job; fixing the
 records and dispatching `release.yml` on `main` retries the current version.
