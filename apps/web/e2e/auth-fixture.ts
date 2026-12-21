@@ -31,6 +31,10 @@ const appOrigin = process.env.ANYMD_APP_ORIGIN ?? fixtureApp;
 const authOrigin = process.env.ANYMD_FIXTURE_ORIGIN ?? fixtureAuth;
 const liveOpsSalt = process.env.GROWTH_LIVEOPS_SIGNING_SALT ?? '';
 const liveOpsKey = process.env.GROWTH_LIVEOPS_SERVER_KEY ?? '';
+const assignment = {
+  in_holdout: false,
+  assignments: { 'pricing.offerEmphasis': { layer_id: 'pricing-offer', kind: 'discrete_variant', arm_key: 'value_proof' } },
+};
 let liveOpsVersion = 7;
 const liveOpsExposures: unknown[] = [];
 serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SSL_CERT, key:process.env.NITRO_SSL_KEY}, async fetch(request: Request) {
@@ -41,12 +45,16 @@ serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SS
     if (url.pathname === '/test/liveops-version' && request.method === 'POST') { const body = await request.json() as { version?: number }; liveOpsVersion = Number(body.version ?? 7); return Response.json({ version: liveOpsVersion }); }
     if (url.pathname === '/test/liveops-exposures') return Response.json(liveOpsExposures);
     if (url.pathname === '/v1/liveops/runtime/manifest' && request.method === 'GET' && request.headers.get('authorization') === 'Bearer ' + liveOpsKey) {
+      if (url.searchParams.has('subject_id')) {
+        const decision = { ...assignment, manifest_version: liveOpsVersion, list_price_parity_locked: true };
+        return Response.json({ ...decision, signature: signLiveOpsManifestPayload(decision, liveOpsSalt) });
+      }
       const manifest = { product_slug: 'anymd', manifest_version: liveOpsVersion, currency: 'USD', holdout_bps: 0, list_price_parity_locked: true, layers: [{ layer_id: 'pricing-offer', knobs: [{ knob_id: 'pricing.offerEmphasis', arms: [{ arm_key: 'value_proof', weight_bps: 10000 }] }] }] };
       return Response.json({ manifest, signature: signLiveOpsManifestPayload(manifest, liveOpsSalt) });
     }
     if (url.pathname === '/v1/liveops/runtime/funnel-events' && request.method === 'POST' && request.headers.get('authorization') === 'Bearer ' + liveOpsKey) {
       liveOpsExposures.push(await request.json());
-      return Response.json({ ok: true });
+      return Response.json({ ...assignment, accepted: true });
     }
   }
   if (url.pathname === '/v1/whoami' && request.method === 'GET' &&
