@@ -155,7 +155,7 @@ jobs:
           set -euo pipefail
           cargo install --locked --version 0.68.0 kani-verifier
           cargo kani setup
-          kani crates/anymd-formats/src/limits/kani_proofs.rs --harness conversion_budget_transition
+          kani crates/anymd-formats/tests/kani_proofs.rs --harness conversion_budget_transition
 
   # Gate 3: real-contracts (isolated PR Bun/Python/Money/ASR checks; contents: read only).
   real-contracts:

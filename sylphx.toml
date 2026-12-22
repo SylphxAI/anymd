@@ -44,4 +44,4 @@ classes = ["release"]
 formal = "lean4"
 formal_oracle = "formal/limits/Main.lean"
 formal_differential_test = "crates/anymd-formats/tests/lean_differential.rs"
-formal_kani = "crates/anymd-formats/src/limits/kani_proofs.rs"
+formal_kani = "crates/anymd-formats/tests/kani_proofs.rs"

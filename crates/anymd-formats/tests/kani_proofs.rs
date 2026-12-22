@@ -1,5 +1,6 @@
 #![cfg(kani)]
 
+#[path = "../src/limits/budget.rs"]
 mod budget;
 use budget::{Budget, Resource};
 
