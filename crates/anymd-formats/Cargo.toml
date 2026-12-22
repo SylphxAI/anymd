@@ -61,3 +61,6 @@ rust_xlsxwriter = { version = "0.102.0", default-features = false }
 [[test]]
 name = "lean_differential"
 required-features = ["lean-oracle"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

@@ -4,6 +4,9 @@ use std::io::Read;
 
 use crate::ConvertError;
 
+mod budget;
+use budget::{Budget, Resource};
+
 /// Cumulative Markdown bytes in one non-PDF conversion (256 MiB).
 pub const MAX_OUTPUT_BYTES: usize = 256 * 1024 * 1024;
 /// Cumulative inflated container bytes, counting every read (512 MiB).
@@ -12,10 +15,7 @@ pub const MAX_INFLATED_BYTES: usize = 512 * 1024 * 1024;
 pub(crate) struct Limits {
     output_limit: usize,
     inflated_limit: usize,
-    inflated: usize,
-    output: usize,
-    // Optional metadata/media reads may ignore malformed data, but never a limit.
-    failure: Option<ConvertError>,
+    budget: Budget,
 }
 
 impl Default for Limits {
@@ -23,9 +23,7 @@ impl Default for Limits {
         Self {
             output_limit: MAX_OUTPUT_BYTES,
             inflated_limit: MAX_INFLATED_BYTES,
-            inflated: 0,
-            output: 0,
-            failure: None,
+            budget: Budget::default(),
         }
     }
 }
@@ -48,23 +46,19 @@ impl Limits {
     }
 
     pub(crate) fn check(&self) -> Result<(), ConvertError> {
-        self.failure.clone().map_or(Ok(()), Err)
+        match self.budget.failure {
+            None => Ok(()),
+            Some(Resource::Output) => Err(ConvertError::limit("output", self.output_limit)),
+            Some(Resource::Inflated) => {
+                Err(ConvertError::limit("inflated input", self.inflated_limit))
+            }
+        }
     }
 
     fn charge(&mut self, bytes: usize, output: bool) -> Result<(), ConvertError> {
-        self.check()?;
-        let (used, limit, resource) = if output {
-            (&mut self.output, self.output_limit, "output")
-        } else {
-            (&mut self.inflated, self.inflated_limit, "inflated input")
-        };
-        if bytes > limit.saturating_sub(*used) {
-            let error = ConvertError::limit(resource, limit);
-            self.failure = Some(error.clone());
-            return Err(error);
-        }
-        *used += bytes;
-        Ok(())
+        self.budget
+            .charge(bytes, output, self.output_limit, self.inflated_limit);
+        self.check()
     }
 
     pub(crate) fn inflated(&mut self, bytes: usize) -> Result<(), ConvertError> {
@@ -142,6 +136,6 @@ impl Trace {
     pub fn step(&mut self, n: usize, output: bool) -> (usize, usize, Result<(), ConvertError>) {
         let result = self.0.charge(n, output);
         assert_eq!(self.0.check(), result);
-        (self.0.output, self.0.inflated, result)
+        (self.0.budget.output, self.0.budget.inflated, result)
     }
 }
