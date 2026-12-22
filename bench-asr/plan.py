@@ -92,8 +92,7 @@ def main() -> None:
     for name in wanted:
         tool = ENGINES[name]["tool"]
         if tool.startswith("build:"):
-            for osk in ("linux", "macos") if macos_utts else ("linux",):
-                builds.append({"tool": tool.split(":", 1)[1], "osk": osk, "runner": RUNNER[osk]})
+            builds.append({"tool": tool.split(":", 1)[1], "osk": "linux"})
     out = {
         "matrix": json.dumps(matrix),
         "builds": json.dumps(builds),
