@@ -123,6 +123,8 @@ jobs:
           fi
           grep -q 'FP16-capable' hardware-error.txt
       - uses: SylphxAI/.github/.github/actions/run-store@main # main
+        # Exercise Mac builds locally; never retain the macOS binary.
+        if: runner.os != 'macOS'
         with:
           mode: put
           name: anymd-docvlm-${{ matrix.target }}
