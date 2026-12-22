@@ -34,4 +34,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: SylphxAI/.github/.github/actions/money-access-verify@main
+      - uses: SylphxAI/.github/.github/actions/money-access-verify@2ed1623dfecdfafdbf345216a36f51c68af5e96f
