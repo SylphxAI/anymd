@@ -149,6 +149,14 @@ jobs:
         if: needs.static-and-policy.outputs.short-circuit != 'true'
         run: formal/limits/verify.sh
 
+      - name: Prove conversion budget transitions with Kani 0.68.0
+        if: needs.static-and-policy.outputs.short-circuit != 'true'
+        run: |
+          set -euo pipefail
+          cargo install --locked --version 0.68.0 kani-verifier
+          cargo kani setup
+          kani crates/anymd-formats/src/limits/kani_proofs.rs --harness conversion_budget_transition
+
   # Gate 3: real-contracts (isolated PR Bun/Python/Money/ASR checks; contents: read only).
   real-contracts:
     name: real-contracts
