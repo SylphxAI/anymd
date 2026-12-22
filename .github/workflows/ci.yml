@@ -93,10 +93,34 @@ jobs:
             assert server.wait(timeout=5) == 0
         PYTEST
 
+  plugin-scan:
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/plugin-scan.yml
+
+  navigation:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/navigation.yml
+
+  # Manual CI includes Verify. Pushes to main trigger Verify independently.
+  suite:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+    uses: ./.github/workflows/verify.yml
+    secrets: inherit
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [gates]
+    needs: [gates, plugin-scan, navigation, suite]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The merge-group main-state check reads runs and checks.
@@ -109,7 +133,7 @@ jobs:
       - uses: SylphxAI/.github/.github/actions/ci-ok@main
         with:
           needs: ${{ toJSON(needs) }}
-          required: gates
+          required: gates,plugin-scan${{ github.event_name == 'pull_request' && ',navigation' || '' }}${{ github.event_name == 'workflow_dispatch' && ',suite' || '' }}
       - uses: SylphxAI/.github/.github/actions/main-red-gate@main
         if: github.event_name == 'merge_group'
         with:
@@ -138,10 +162,10 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.4'
-      - uses: SylphxAI/.github/.github/actions/money-access-verify@main
+      - uses: SylphxAI/.github/.github/actions/money-access-verify@2ed1623dfecdfafdbf345216a36f51c68af5e96f
         with:
           test-only: 'true'
 
-      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@main
+      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@2ed1623dfecdfafdbf345216a36f51c68af5e96f
         with:
           test-only: 'true'
