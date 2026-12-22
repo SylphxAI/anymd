@@ -287,6 +287,11 @@ jobs:
       - name: Build the probe
         shell: bash
         run: |
+          # CrispASR invokes cmake directly, outside Cargo's target selection.
+          if [[ '${{ matrix.crate }}:${{ matrix.target }}' == 'crispasr:x86_64-apple-darwin' ]]; then
+            export CMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/intel-macos.cmake"
+            echo 'set(CMAKE_OSX_ARCHITECTURES x86_64 CACHE STRING "")' > "$CMAKE_TOOLCHAIN_FILE"
+          fi
           cargo build --release --manifest-path "bench-asr/probe/${{ matrix.crate }}/Cargo.toml" --target-dir "$RUNNER_TEMP/probe-target" --target "${{ matrix.target }}"
           exe=$(find "$RUNNER_TEMP/probe-target/${{ matrix.target }}/release" -maxdepth 1 -type f \( -name 'probe-*' -o -name 'probe-*.exe' \) ! -name '*.d' | head -1)
           bytes=$(wc -c < "$exe")

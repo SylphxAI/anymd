@@ -117,7 +117,7 @@ jobs:
     name: Official evaluator
     needs: predict
     if: ${{ github.repository_visibility == 'public' && (always() && !cancelled() && (needs.predict.result == 'success' || inputs.predictions_run != '')) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # CDM uses the ImageMagick 6 convert CLI and policy layout.
     timeout-minutes: 350
     permissions:
       actions: read

@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-crispasr = { git = "https://github.com/CrispStrobe/CrispASR", tag = "v0.8.43" }
+crispasr = { git = "https://github.com/CrispStrobe/CrispASR", rev = "1c8cfaab997d4bec962faa0079798219f3af62b8" }
 
 [profile.release]
 opt-level = 3
