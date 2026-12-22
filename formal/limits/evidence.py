@@ -1,8 +1,24 @@
 """Reject vacuous test runs and missing or failed production budget assertions."""
 
+import hashlib
 import re
 import sys
+import tomllib
 from pathlib import Path
+
+FORMATS = Path(__file__).resolve().parents[2] / 'crates/anymd-formats'
+
+# Logs identify assertions, not the code that produced their inputs. Review these
+# small sources together before updating pins: both Kani and Trace -> Limits must
+# call the same production Budget::charge. Exact bytes also catch cfg overrides,
+# shadow implementations, unreachable calls and comments posing as live code.
+BINDINGS = {
+    'src/lib.rs': '20a115a5c9928e9feb3ef88ae3d352518ab2a9c398eaf593172f3451d6d43236',
+    'src/limits.rs': '68bcd3f393401f7fe46f61fb52c94755129e59e897dce4df99f56711ebbef82c',
+    'src/limits/budget.rs': 'dc6cd0c68de597fa7111e79e6f71111ee8bce7798f2ff8515e8ff192cf4fe3e2',
+    'tests/kani_proofs.rs': 'cebeeea35b01e82bacdb2e562217fb3951085749844cdbf8c25edfffebedf5dd',
+    'tests/lean_differential.rs': '99c790f53368e08f41a8ba1df5fde5b8268e1f74bec9fe95428422f451d8be75',
+}
 
 OBLIGATIONS = {
     'budget.failure == failure.or(expected)',
@@ -13,7 +29,20 @@ OBLIGATIONS = {
 }
 
 
-def verify(diff, kani):
+def verify_sources(root):
+    for name, digest in BINDINGS.items():
+        path = root / name
+        if path.resolve() != path or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f'Unreviewed Budget::charge binding: {name}')
+    manifest = tomllib.loads((root / 'Cargo.toml').read_text())
+    tests = [t.get('path', 'tests/lean_differential.rs') for t in manifest['test']
+             if t['name'] == 'lean_differential']
+    if manifest['lib']['path'] != 'src/lib.rs' or tests != ['tests/lean_differential.rs']:
+        raise ValueError('Unexpected Budget::charge Cargo targets')
+
+
+def verify(diff, kani, *, root=FORMATS):
+    verify_sources(root)
     if not {'12312 transitions matched (12288 seeded + 24 boundary)',
             'test conversion_limits ... ok'} <= set(diff.splitlines()):
         raise ValueError('Missing production differential test or transition count')
@@ -31,4 +60,7 @@ def verify(diff, kani):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ["--check-sources"]:
+        verify_sources(FORMATS)
+        sys.exit(0)
     verify(*(Path(path).read_text() for path in sys.argv[1:]))

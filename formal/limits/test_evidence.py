@@ -1,6 +1,8 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
-from evidence import OBLIGATIONS, verify
+from evidence import BINDINGS, FORMATS, OBLIGATIONS, verify
 
 DIFF = '''12312 transitions matched (12288 seeded + 24 boundary)
 test conversion_limits ... ok'''
@@ -26,3 +28,32 @@ class EvidenceTest(unittest.TestCase):
         for diff in ['', DIFF.replace('12312', '9999'), DIFF.replace('ok', 'ignored')]:
             with self.assertRaises(ValueError):
                 verify(diff, KANI)
+
+    def test_disconnected_proofs_rejected_even_with_success_logs(self):
+        mutations = [
+            ('tests/kani_proofs.rs', '../src/limits/budget.rs', 'model.rs'),
+            ('tests/kani_proofs.rs', 'budget.charge(', '// budget.charge('),
+            ('tests/lean_differential.rs', 'rust.step(n, out)',
+             '(state[0], state[1], decision.clone())'),
+            ('src/limits.rs', 'self.0.charge(n, output)', 'self.0.check()'),
+            ('src/limits.rs', 'self.budget\n            .charge', 'model.charge'),
+            ('src/limits/budget.rs', 'impl Budget', '#[cfg(not(kani))]\nimpl Budget'),
+            ('src/lib.rs', 'pub mod limits;', '#[path = "model.rs"]\npub mod limits;'),
+            ('Cargo.toml', 'name = "lean_differential"',
+             'name = "lean_differential"\npath = "tests/model.rs"'),
+        ]
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for name in [*BINDINGS, 'Cargo.toml']:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes((FORMATS / name).read_bytes())
+            verify(DIFF, KANI, root=root)
+            for name, old, new in mutations:
+                with self.subTest(name=name, old=old):
+                    path = root / name
+                    original = path.read_text()
+                    self.assertIn(old, original)
+                    path.write_text(original.replace(old, new, 1))
+                    with self.assertRaisesRegex(ValueError, 'Budget::charge'):
+                        verify(DIFF, KANI, root=root)
+                    path.write_text(original)
