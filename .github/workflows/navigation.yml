@@ -1,6 +1,13 @@
 name: Navigation regression
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - crates/anymd/src/outline.rs
+      - test/production/outline.contract.test.ts
+      - scripts/check-navigation-regression.py
+      - .github/workflows/navigation.yml
   workflow_call:
   workflow_dispatch:
     inputs:
