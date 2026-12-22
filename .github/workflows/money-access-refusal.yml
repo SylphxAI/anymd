@@ -7,7 +7,7 @@ permissions:
 jobs:
   verify:
     name: Verify Access (${{ matrix.declaration }})
-    if: ${{ github.repository_visibility == 'public' }}
+    if: ${{ github.event.repository.visibility == 'public' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:

@@ -26,8 +26,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: anymd-money-catalogue
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -56,7 +56,7 @@ jobs:
   preview:
     name: Apply to preview
     needs: test
-    if: ${{ github.repository_visibility == 'public' && (github.event_name != 'pull_request' && inputs.verify_only != true && github.ref == 'refs/heads/main') }}
+    if: ${{ github.repository_visibility == 'public' && github.event_name != 'pull_request' && inputs.verify_only != true && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -72,7 +72,7 @@ jobs:
   production:
     name: Apply to production
     needs: preview
-    if: ${{ github.repository_visibility == 'public' && (github.event_name != 'pull_request' && inputs.verify_only != true && github.ref == 'refs/heads/main') }}
+    if: ${{ github.repository_visibility == 'public' && github.event_name != 'pull_request' && inputs.verify_only != true && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -86,7 +86,7 @@ jobs:
   verify:
     name: Verify Access (${{ matrix.declaration }})
     needs: test
-    if: ${{ github.repository_visibility == 'public' && (github.event_name == 'workflow_dispatch' && inputs.verify_only == true) }}
+    if: ${{ github.repository_visibility == 'public' && github.event_name == 'workflow_dispatch' && inputs.verify_only == true && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
