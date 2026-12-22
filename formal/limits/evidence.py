@@ -28,6 +28,21 @@ LEAN_BINDINGS = {
     'Main.lean': 'e237e061bce943d35b8f0ef9ceabe9ec787dea5e29516e6967697e4535f47a44',
 }
 
+# Keep the contract independent of source pins so a proof refresh cannot
+# silently change a quantifier, hypothesis or conclusion.
+LEAN_SIGNATURES = {
+    'bounded': '''(s : Budget) (a b n : Nat) (o : Bool) (h : Bounded s a b) :
+    Bounded (charge s a b n o) a b''',
+    'sticky': '''(s : Budget) (a b n : Nat) (o : Bool) (h : s.failure ≠ 0) :
+    charge s a b n o = s''',
+    'atomic': '''(s : Budget) (a b n : Nat) (o : Bool)
+    (h : (charge s a b n o).failure ≠ 0) :
+    (charge s a b n o).output = s.output ∧ (charge s a b n o).inflated = s.inflated''',
+    'admitted': '''(s : Budget) (a b n : Nat) (o : Bool) :
+    (charge s a b n o).failure = 0 ↔
+    s.failure = 0 ∧ (if o then s.output + n ≤ a else s.inflated + n ≤ b)''',
+}
+
 OBLIGATIONS = {
     'budget.failure == failure.or(expected)',
     'budget.output <= out_cap && budget.inflated <= in_cap',
@@ -47,6 +62,11 @@ def verify_bindings(root, bindings, label):
 def verify_sources(root, lean=LEAN):
     verify_bindings(root, BINDINGS, 'Budget::charge')
     verify_bindings(lean, LEAN_BINDINGS, 'Lean')
+    spec = (lean / 'Spec.lean').read_text()
+    for name, signature in LEAN_SIGNATURES.items():
+        declarations = re.findall(rf'^theorem {name} (.*?) := by\b', spec, re.M | re.S)
+        if declarations != [signature]:
+            raise ValueError(f'Unexpected Lean signature: {name}')
     manifest = tomllib.loads((root / 'Cargo.toml').read_text())
     tests = [t.get('path', 'tests/lean_differential.rs') for t in manifest['test']
              if t['name'] == 'lean_differential']

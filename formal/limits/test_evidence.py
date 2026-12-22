@@ -1,8 +1,10 @@
+import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from evidence import BINDINGS, FORMATS, LEAN, OBLIGATIONS, verify
+from evidence import BINDINGS, FORMATS, LEAN, LEAN_BINDINGS, OBLIGATIONS, verify
 
 DIFF = '''12312 transitions matched (12288 seeded + 24 boundary)
 test conversion_limits ... ok'''
@@ -57,6 +59,24 @@ class EvidenceTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'Budget::charge'):
                         verify(DIFF, KANI, root=root)
                     path.write_text(original)
+
+    def test_repinning_cannot_replace_any_proposition_with_true(self):
+        spec = (LEAN / 'Spec.lean').read_text()
+        with TemporaryDirectory() as tmp:
+            lean = Path(tmp).resolve()
+            (lean / 'Main.lean').write_bytes((LEAN / 'Main.lean').read_bytes())
+            for name in ('bounded', 'sticky', 'atomic', 'admitted'):
+                with self.subTest(theorem=name):
+                    # Keep every binder, theorem name and axiom query intact.
+                    start = spec.index(' :\n', spec.index(f'theorem {name} '))
+                    end = spec.index('\n\n', start) if name != 'admitted' else spec.index('\n#print')
+                    weakened = spec[:start] + ' : True := by trivial' + spec[end:]
+                    path = lean / 'Spec.lean'
+                    path.write_text(weakened)
+                    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                    with patch.dict(LEAN_BINDINGS, {'Spec.lean': digest}):
+                        with self.assertRaisesRegex(ValueError, f'Unexpected Lean signature: {name}'):
+                            verify(DIFF, KANI, lean=lean)
 
     def test_weakened_theorem_or_disconnected_oracle_rejected(self):
         with TemporaryDirectory() as tmp:
