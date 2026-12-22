@@ -337,8 +337,8 @@ describe('money catalogue workflow', () => {
 			expect(workflow.on.pull_request.paths).toContain(path)
 		}
 		expect(testJob.permissions?.['id-token']).toBeUndefined()
-		const catalogue = 'SylphxAI/.github/.github/actions/money-catalogue-apply@main'
-		const access = 'SylphxAI/.github/.github/actions/money-access-verify@main'
+		const catalogue = 'SylphxAI/.github/.github/actions/money-catalogue-apply@2ed1623dfecdfafdbf345216a36f51c68af5e96f'
+		const access = 'SylphxAI/.github/.github/actions/money-access-verify@2ed1623dfecdfafdbf345216a36f51c68af5e96f'
 		expect(testJob.steps.filter((step) => step.uses?.includes('/money-'))).toEqual([
 			{ uses: catalogue, with: { 'test-only': 'true' } },
 			{ uses: access, with: { 'test-only': 'true' } },
