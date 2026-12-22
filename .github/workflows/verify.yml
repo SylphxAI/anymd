@@ -301,7 +301,7 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo check --locked -p anymd-wasm --target wasm32-unknown-unknown
 
-      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@main
+      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@2ed1623dfecdfafdbf345216a36f51c68af5e96f
         with:
           test-only: 'true'
 

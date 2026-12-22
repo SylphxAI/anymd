@@ -44,11 +44,11 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.4'
-      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@main
+      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@2ed1623dfecdfafdbf345216a36f51c68af5e96f
         with:
           test-only: 'true'
 
-      - uses: SylphxAI/.github/.github/actions/money-access-verify@main
+      - uses: SylphxAI/.github/.github/actions/money-access-verify@2ed1623dfecdfafdbf345216a36f51c68af5e96f
         with:
           test-only: 'true'
       - run: python3 scripts/test_workflow_conditions.py MoneyCatalogueConditions
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@main
+      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@2ed1623dfecdfafdbf345216a36f51c68af5e96f
 
   production:
     name: Apply to production
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@main
+      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@2ed1623dfecdfafdbf345216a36f51c68af5e96f
 
   verify:
     name: Verify Access (${{ matrix.declaration }})
@@ -112,4 +112,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: SylphxAI/.github/.github/actions/money-access-verify@main
+      - uses: SylphxAI/.github/.github/actions/money-access-verify@2ed1623dfecdfafdbf345216a36f51c68af5e96f
