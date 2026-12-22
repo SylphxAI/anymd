@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from evidence import BINDINGS, FORMATS, OBLIGATIONS, verify
+from evidence import BINDINGS, FORMATS, LEAN, OBLIGATIONS, verify
 
 DIFF = '''12312 transitions matched (12288 seeded + 24 boundary)
 test conversion_limits ... ok'''
@@ -57,3 +57,24 @@ class EvidenceTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'Budget::charge'):
                         verify(DIFF, KANI, root=root)
                     path.write_text(original)
+
+    def test_weakened_theorem_or_disconnected_oracle_rejected(self):
+        with TemporaryDirectory() as tmp:
+            lean = Path(tmp).resolve()
+            spec = (LEAN / 'Spec.lean').read_text()
+            main = (LEAN / 'Main.lean').read_text()
+            (lean / 'Spec.lean').write_text(spec)
+            (lean / 'Main.lean').write_text(main)
+            verify(DIFF, KANI, lean=lean)
+
+            start = spec.index('theorem bounded')
+            end = spec.index('theorem sticky')
+            (lean / 'Spec.lean').write_text(
+                spec[:start] + 'theorem bounded : True := by trivial\n\n' + spec[end:])
+            with self.assertRaisesRegex(ValueError, 'Unreviewed Lean binding: Spec.lean'):
+                verify(DIFF, KANI, lean=lean)
+
+            (lean / 'Spec.lean').write_text(spec)
+            (lean / 'Main.lean').write_text(main.replace('a b n (o == 1)', 'a b 0 (o == 1)'))
+            with self.assertRaisesRegex(ValueError, 'Unreviewed Lean binding: Main.lean'):
+                verify(DIFF, KANI, lean=lean)

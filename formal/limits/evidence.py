@@ -6,7 +6,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-FORMATS = Path(__file__).resolve().parents[2] / 'crates/anymd-formats'
+LEAN = Path(__file__).resolve().parent
+FORMATS = LEAN.parents[1] / 'crates/anymd-formats'
 
 # Logs identify assertions, not the code that produced their inputs. Review these
 # small sources together before updating pins: both Kani and Trace -> Limits must
@@ -20,6 +21,13 @@ BINDINGS = {
     'tests/lean_differential.rs': '99c790f53368e08f41a8ba1df5fde5b8268e1f74bec9fe95428422f451d8be75',
 }
 
+# Review the theorem statements and executable oracle together. Theorem names
+# and axiom reports alone cannot distinguish a real bound from True.
+LEAN_BINDINGS = {
+    'Spec.lean': 'd357e418146aefeca56441e177cfd870d50ecb73ee8dceed6bcfa1d4c1d6fd6d',
+    'Main.lean': 'e237e061bce943d35b8f0ef9ceabe9ec787dea5e29516e6967697e4535f47a44',
+}
+
 OBLIGATIONS = {
     'budget.failure == failure.or(expected)',
     'budget.output <= out_cap && budget.inflated <= in_cap',
@@ -29,11 +37,16 @@ OBLIGATIONS = {
 }
 
 
-def verify_sources(root):
-    for name, digest in BINDINGS.items():
+def verify_bindings(root, bindings, label):
+    for name, digest in bindings.items():
         path = root / name
         if path.resolve() != path or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            raise ValueError(f'Unreviewed Budget::charge binding: {name}')
+            raise ValueError(f'Unreviewed {label} binding: {name}')
+
+
+def verify_sources(root, lean=LEAN):
+    verify_bindings(root, BINDINGS, 'Budget::charge')
+    verify_bindings(lean, LEAN_BINDINGS, 'Lean')
     manifest = tomllib.loads((root / 'Cargo.toml').read_text())
     tests = [t.get('path', 'tests/lean_differential.rs') for t in manifest['test']
              if t['name'] == 'lean_differential']
@@ -41,8 +54,8 @@ def verify_sources(root):
         raise ValueError('Unexpected Budget::charge Cargo targets')
 
 
-def verify(diff, kani, *, root=FORMATS):
-    verify_sources(root)
+def verify(diff, kani, *, root=FORMATS, lean=LEAN):
+    verify_sources(root, lean)
     if not {'12312 transitions matched (12288 seeded + 24 boundary)',
             'test conversion_limits ... ok'} <= set(diff.splitlines()):
         raise ValueError('Missing production differential test or transition count')
