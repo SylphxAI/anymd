@@ -32,7 +32,11 @@ describe('public plugin supply-chain contract', () => {
         const target = reference[1]?.replace(/^['"]|['"]$/g, '') ?? '';
         if (target.startsWith('./')) continue;
         const shared = /^(?:SylphxAI|Cubeage|EpiowAI)\/\.github\/\.github\//i.test(target);
-        expect(`${file}: ${target}`).toMatch(shared ? /@main$/ : /@[a-f0-9]{40}$/);
+        const pinnedMoney =
+          /^SylphxAI\/\.github\/\.github\/actions\/money-(?:catalogue-apply|access-verify)@/.test(
+            target
+          );
+        expect(`${file}: ${target}`).toMatch(shared && !pinnedMoney ? /@main$/ : /@[a-f0-9]{40}$/);
       }
     }
   });

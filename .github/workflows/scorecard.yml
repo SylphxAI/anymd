@@ -1,27 +1,12 @@
-# optimistic-merge: advisory — OpenSSF Scorecard SARIF and supply-chain badge publisher.
 name: scorecard
-
-# OpenSSF Scorecard: supply-chain checks on this public repository, published
-# to the OpenSSF API for the README badge and to code scanning as SARIF.
-
-on:
-  branch_protection_rule:
-  schedule:
-    - cron: '23 4 * * 1'
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions: read-all
-
+permissions: {}
 concurrency:
   group: scorecard
-  cancel-in-progress: true
-
+  cancel-in-progress: false
 jobs:
   analysis:
     name: Scorecard analysis
-    if: ${{ github.repository_visibility == 'public' }}
+    if: github.ref_protected && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -30,19 +15,25 @@ jobs:
       contents: read
       actions: read
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - name: Run analysis
-        uses: ossf/scorecard-action@fa7117db83c52d787ae5a89f350999701505d78e # v2.5.0
-        with:
-          results_file: results.sarif
-          results_format: sarif
-          publish_results: true
-
-      - name: Upload to code scanning
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
-        with:
-          sarif_file: results.sarif
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: Run analysis
+      uses: ossf/scorecard-action@fa7117db83c52d787ae5a89f350999701505d78e
+      with:
+        results_file: results.sarif
+        results_format: sarif
+        publish_results: true
+    - name: Upload to code scanning
+      uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      with:
+        sarif_file: results.sarif
+'on':
+  branch_protection_rule: null
+  schedule:
+  - cron: 23 4 * * 1
+  push:
+    branches:
+    - main
+  workflow_dispatch: null

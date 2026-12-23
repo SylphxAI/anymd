@@ -10,9 +10,9 @@ next: false
 
 # Privacy
 
-Updated 2026-10-01.
+Updated 2026-12-23.
 
-**Sylphx Limited** (company number 16438428, registered in England and Wales, registered office 128 City Road, London EC1V 2NX) is the controller for the personal data described here. Contact: hi@sylphx.com, +44 7537 188 188.
+**Sylphx Limited** (company number 16438428, registered in England and Wales, registered office 128 City Road, London EC1V 2NX) is the controller for the personal data described here. Contact: legal@sylphx.com, +44 7537 188 188.
 
 ## The anymd software
 
@@ -31,6 +31,6 @@ anymd runs on your machine and sends nothing to Sylphx: no telemetry, no account
 
 ## Your rights
 
-You can ask us for access to, correction of, or deletion of your personal data, or object to its use, by emailing hi@sylphx.com. We answer within one month. You can also complain to the UK Information Commissioner's Office (ico.org.uk) or your local data protection authority.
+You can ask us for access to, correction of, or deletion of your personal data, or object to its use, by emailing legal@sylphx.com. We answer within one month. You can also complain to the UK Information Commissioner's Office (ico.org.uk) or your local data protection authority.
 
 The [Sylphx Privacy Policy](https://sylphx.com/legal/privacy) covers Sylphx's other services.

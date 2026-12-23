@@ -38,9 +38,10 @@ hostname = "anymd.sylphx.com"
 service = "web"
 
 [ci]
+standard = "5-gate"
 merge = "direct"
 on_red = "revert"
-classes = ["release"]
+classes = ["release", "scorecard"]
 money_catalogue_workflows = ["money-catalogue.yml"]
 money_access_refusal_workflows = ["money-access-refusal.yml"]
 formal = "lean4"

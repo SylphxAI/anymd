@@ -43,7 +43,7 @@ jobs:
           bun install --frozen-lockfile
         fi
         bun run check
-        bun test test/docs-observability.test.ts test/web-commerce.test.ts test/vs-pages.test.ts
+        bun test test/docs-observability.test.ts test/web-commerce.test.ts test/vs-pages.test.ts test/web-cli-grant.test.ts
         bun run check:copy
         python3 -B -m unittest discover -s packages/pypi/tests -v
         python3 -B -m unittest discover -s bench/navigation -p 'test_*.py' -v

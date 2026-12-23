@@ -120,7 +120,7 @@ function run(env: Record<string, string>) {
 	}
 }
 
-// CI and Verify run these fixtures through the shared action in test-only mode.
+// CI and Money catalogue run these fixtures through the shared action in test-only mode.
 describe.if(Boolean(actionPath))('money catalogue apply script', () => {
 	test('PATCHes the complete catalogue with checkout branding', () => {
 		const result = run({ FAKE_EXCHANGE_CODE: '200', FAKE_EXCHANGE_BODY: GRANTED })
@@ -313,7 +313,7 @@ describe.if(Boolean(actionPath))('money catalogue apply script', () => {
 
 describe('money catalogue workflow', () => {
 	const workflow = Bun.YAML.parse(readFileSync(join(root, '.github/workflows/money-catalogue.yml'), 'utf8')) as {
-		on: { push: { branches: string[]; paths: string[] }; pull_request: { paths: string[] } }
+		on: { push: { branches: string[]; paths: string[] } }
 		jobs: Record<
 			string,
 			{
@@ -332,13 +332,19 @@ describe('money catalogue workflow', () => {
 
 	test('offline tests run on PRs; writes run only after tests on the default branch', () => {
 		expect(workflow.on.push.branches).toEqual([defaultBranch])
-		for (const path of ['config/money-catalogue.json']) {
-		expect(workflow.on.push.paths).toContain(path)
-			expect(workflow.on.pull_request.paths).toContain(path)
-		}
+		expect(workflow.on.push.paths).toContain('config/money-catalogue.json')
+		expect(workflow.on).not.toHaveProperty('pull_request')
+		const ci = Bun.YAML.parse(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')) as typeof workflow
+		expect(ci.on).toHaveProperty('pull_request')
+		const verdict = ci.jobs['ci-ok']!
+		expect(verdict.permissions?.['id-token']).toBeUndefined()
 		expect(testJob.permissions?.['id-token']).toBeUndefined()
 		const catalogue = 'SylphxAI/.github/.github/actions/money-catalogue-apply@2ed1623dfecdfafdbf345216a36f51c68af5e96f'
 		const access = 'SylphxAI/.github/.github/actions/money-access-verify@2ed1623dfecdfafdbf345216a36f51c68af5e96f'
+		expect(verdict.steps.filter((step) => step.uses?.includes('/money-'))).toEqual([
+			{ uses: access, with: { 'test-only': 'true' } },
+			{ uses: catalogue, with: { 'test-only': 'true' } },
+		])
 		expect(testJob.steps.filter((step) => step.uses?.includes('/money-'))).toEqual([
 			{ uses: catalogue, with: { 'test-only': 'true' } },
 			{ uses: access, with: { 'test-only': 'true' } },

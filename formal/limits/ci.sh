@@ -12,6 +12,7 @@ trap 'rm -rf "$work"' EXIT
 )
 export PATH="$work/lean-4.37.1-linux/bin:$PATH"
 formal/limits/verify.sh 2>&1 | tee "$work/differential.log"
+formal/layout/verify.sh
 cargo install --locked --version 0.68.0 kani-verifier
 cargo kani setup
 kani crates/anymd-formats/tests/kani_proofs.rs --harness conversion_budget_transition 2>&1 | tee "$work/kani.log"

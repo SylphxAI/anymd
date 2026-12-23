@@ -99,7 +99,7 @@ jobs:
     name: build ${{ matrix.tool }} (${{ matrix.osk }})
     needs: plan
     if: ${{ github.repository_visibility == 'public' && (needs.plan.outputs.builds != '[]') }}
-    runs-on: ${{ matrix.osk == 'macos' && 'macos-latest' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
@@ -118,32 +118,15 @@ jobs:
           python-version: '3.12'
 
       - name: OpenBLAS (transcribe.cpp uses it for the decoder on Linux)
-        if: matrix.osk == 'linux' && matrix.tool == 'transcribe-cpp'
+        if: matrix.tool == 'transcribe-cpp'
         run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
 
       - name: Build ${{ matrix.tool }}
+        env:
+          TOOL: ${{ matrix.tool }}
+          OSK: linux
         run: |
-          set -euxo pipefail
-          case "${{ matrix.tool }}" in
-            whisper) source_name=whisper.cpp; target=whisper-cli; extra="-DBUILD_SHARED_LIBS=OFF -DGGML_METAL=OFF -DWHISPER_BUILD_TESTS=OFF -DGGML_NATIVE=OFF" ;;
-            transcribe-cpp) source_name=transcribe.cpp; target=transcribe-cli; extra="" ;;
-          esac
-          # Hosted runners of one label have different CPUs (EPYC 7763, 9V74, Xeon...); a binary
-          # tuned to the build machine dies with SIGILL on another. Pin an AVX2 floor instead.
-          if [ "${{ matrix.osk }}" = linux ]; then
-            extra="$extra -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON"
-            if [ "${{ matrix.tool }}" = transcribe-cpp ]; then extra="$extra -DTRANSCRIBE_X86_CONSERVATIVE=ON"; fi
-          fi
-          eval "$(python3 bench-asr/fetch_asset.py source "$source_name")"
-          git clone --recursive --depth 1 --branch "$TAG" "$REPO" "$RUNNER_TEMP/src"
-          test "$(git -C "$RUNNER_TEMP/src" rev-parse HEAD)" = "$COMMIT"
-          # shellcheck disable=SC2086
-          cmake -S "$RUNNER_TEMP/src" -B "$RUNNER_TEMP/src/build" -DCMAKE_BUILD_TYPE=Release $extra
-          cmake --build "$RUNNER_TEMP/src/build" -j 4 --target "$target"
-          mkdir -p "$RUNNER_TEMP/tool"
-          find "$RUNNER_TEMP/src/build" -name "$target" -type f -exec cp {} "$RUNNER_TEMP/tool/" \;
-          find "$RUNNER_TEMP/src/build" \( -name '*.so' -o -name '*.so.*' -o -name '*.dylib' \) -type f -exec cp -a {} "$RUNNER_TEMP/tool/" \;
-          ls -la "$RUNNER_TEMP/tool"
+          bash bench-asr/build-tool.sh
           tar -C "$RUNNER_TEMP/tool" -czf "$RUNNER_TEMP/tool.tgz" .
 
       - uses: SylphxAI/.github/.github/actions/run-store@main # main
@@ -182,8 +165,15 @@ jobs:
           name: data-${{ matrix.dataset }}
           path: ${{ runner.temp }}/data
 
+      - name: Build Mac tool locally without retaining binaries
+        if: runner.os == 'macOS' && startsWith(matrix.tool, 'build:')
+        env:
+          TOOL: ${{ matrix.tool_key }}
+          OSK: macos
+        run: bash bench-asr/build-tool.sh
+
       - name: Built tool
-        if: startsWith(matrix.tool, 'build:')
+        if: runner.os == 'Linux' && startsWith(matrix.tool, 'build:')
         uses: SylphxAI/.github/.github/actions/run-store@main # main
         with:
           mode: get
@@ -191,7 +181,7 @@ jobs:
           path: ${{ runner.temp }}/tool-archive
 
       - name: Unpack the built tool
-        if: startsWith(matrix.tool, 'build:')
+        if: runner.os == 'Linux' && startsWith(matrix.tool, 'build:')
         run: |
           mkdir -p "$RUNNER_TEMP/tool"
           tar -C "$RUNNER_TEMP/tool" -xzf "$RUNNER_TEMP/tool-archive/tool.tgz"
@@ -287,6 +277,11 @@ jobs:
       - name: Build the probe
         shell: bash
         run: |
+          # CrispASR invokes cmake directly, outside Cargo's target selection.
+          if [[ '${{ matrix.crate }}:${{ matrix.target }}' == 'crispasr:x86_64-apple-darwin' ]]; then
+            export CMAKE_TOOLCHAIN_FILE="$RUNNER_TEMP/intel-macos.cmake"
+            echo 'set(CMAKE_OSX_ARCHITECTURES x86_64 CACHE STRING "")' > "$CMAKE_TOOLCHAIN_FILE"
+          fi
           cargo build --release --manifest-path "bench-asr/probe/${{ matrix.crate }}/Cargo.toml" --target-dir "$RUNNER_TEMP/probe-target" --target "${{ matrix.target }}"
           exe=$(find "$RUNNER_TEMP/probe-target/${{ matrix.target }}/release" -maxdepth 1 -type f \( -name 'probe-*' -o -name 'probe-*.exe' \) ! -name '*.d' | head -1)
           bytes=$(wc -c < "$exe")
