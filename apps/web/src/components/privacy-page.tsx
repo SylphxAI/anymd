@@ -4,8 +4,8 @@ export function Privacy() {
   return <section class="wrap page-shell"><article class="prose">
     <PageMeta title="Privacy" canonical="/privacy" description="What Anymd collects when you visit the website, use the local converter, or buy Pro." />
     <h1>Privacy</h1>
-    <p>Updated 23 November 2026.</p>
-    <p><strong>Sylphx Limited</strong> (company number 16438428, 128 City Road, London EC1V 2NX, United Kingdom) controls the personal data described here. Contact <a href="mailto:hi@sylphx.com">hi@sylphx.com</a> or +44 7537 188 188.</p>
+    <p>Updated 23 December 2026.</p>
+    <p><strong>Sylphx Limited</strong> (company number 16438428, 128 City Road, London EC1V 2NX, United Kingdom) controls the personal data described here. Contact <a href="mailto:legal@sylphx.com">legal@sylphx.com</a> or +44 7537 188 188.</p>
     <h2>Your documents</h2>
     <p>Studio converts files in your browser. It does not upload them. The local CLI and MCP tools do not send usage telemetry. They make network requests when you ask them to fetch a URL, download a model, sign in, or use another network feature.</p>
     <h2>Website and optional cookies</h2>
@@ -18,6 +18,6 @@ export function Privacy() {
     <h2>Accounts, Pro and support</h2>
     <p>Sylphx Auth processes your sign-in details to manage your account and session. If you choose Google sign-in, Google helps authenticate you. Sylphx Money and <a href="https://stripe.com/privacy">Stripe</a> process purchases. We use billing and contact details to deliver your licence, manage your account, handle refunds and meet legal obligations. We keep purchase records for six years for tax purposes. If you contact us, we use your message and address to reply and keep them for up to two years after the conversation ends.</p>
     <h2>Your rights</h2>
-    <p>You can request access, correction or deletion, or object to processing by emailing <a href="mailto:hi@sylphx.com">hi@sylphx.com</a>. You can complain to the <a href="https://ico.org.uk/">UK Information Commissioner’s Office</a> or your local data protection authority. See the <a href="https://sylphx.com/legal/privacy">Sylphx Privacy Policy</a> for other Sylphx services.</p>
+    <p>You can request access, correction or deletion, or object to processing by emailing <a href="mailto:legal@sylphx.com">legal@sylphx.com</a>. You can complain to the <a href="https://ico.org.uk/">UK Information Commissioner’s Office</a> or your local data protection authority. See the <a href="https://sylphx.com/legal/privacy">Sylphx Privacy Policy</a> for other Sylphx services.</p>
   </article></section>;
 }

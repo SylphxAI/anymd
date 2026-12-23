@@ -121,7 +121,8 @@ test('analytics-only opt-in emits clean pricing event; withdrawal stops future G
   await page.getByRole('contentinfo').getByRole('link', {name:'Privacy', exact:true}).click();
   await expect(page).toHaveURL('/privacy');
   await expect(page.getByRole('main')).toContainText('Global Privacy Control');
-  await expect(page.getByRole('main')).toContainText('23 November 2026');
+  await expect(page.getByRole('main')).toContainText('23 December 2026');
+  await expect(page.getByRole('main').getByRole('link', {name:'legal@sylphx.com', exact:true}).and(page.locator('a[href="mailto:legal@sylphx.com"]'))).toHaveCount(2);
   expect(google).toEqual([tag]);
 });
 
