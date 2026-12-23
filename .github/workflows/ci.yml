@@ -148,6 +148,9 @@ jobs:
       - name: Prove conversion bounds and compare the native oracle with Rust
         if: needs.static-and-policy.outputs.short-circuit != 'true'
         run: formal/limits/verify.sh
+      - name: Compare PDF layout with authored Lean pages and kill reading-order mutants
+        if: needs.static-and-policy.outputs.short-circuit != 'true'
+        run: formal/layout/verify.sh
 
       - name: Prove conversion budget transitions with Kani 0.68.0
         if: needs.static-and-policy.outputs.short-circuit != 'true'
