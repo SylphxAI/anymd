@@ -1,0 +1,55 @@
+name: Released media smoke
+
+# Full Qwen inference downloads 2.2 GB. Keep it off unrelated PRs.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/released-media.yml']
+
+permissions: {}
+
+jobs:
+  released-media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: 8.5.19
+      BINARY_SHA256: 8ed74412d27a3371ae07ee1416083195c9eb93bb83873347572c56fa567d11fe
+    steps:
+      - name: Install published Linux packages and compare with release identity
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core tesseract-ocr tesseract-ocr-eng
+          npm install --ignore-scripts --no-audit --no-fund "@sylphx/anymd@$VERSION"
+          python3 -m pip install --target wheel --only-binary=:all: "anymd==$VERSION"
+          for binary in node_modules/@sylphx/anymd-linux-x64-gnu/anymd wheel/bin/anymd; do
+            echo "$BINARY_SHA256  $binary" | sha256sum -c -
+          done
+          node_modules/.bin/anymd version
+          wheel/bin/anymd version
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Read compressed multilingual Word text and OCR a raster image
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('sample.docx', 'w', zipfile.ZIP_DEFLATED) as doc:
+              doc.writestr('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>東京 café مرحبا</w:t></w:r></w:p></w:body></w:document>')
+          PY
+          anymd sample.docx > document.md
+          grep -F '東京 café مرحبا' document.md
+          ffmpeg -loglevel error -f lavfi -i color=white:size=960x160 -vf "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='London Bridge':fontsize=72:fontcolor=black:x=60:y=40" -frames:v 1 page.png
+          wheel/bin/anymd page.png --ocr tesseract > ocr.md
+          grep -F 'London Bridge' ocr.md
+      - name: Extract a timed subtitle embedded in Matroska
+        run: |
+          printf '1\n00:00:00,100 --> 00:00:01,900\n東京 Bonjour\n' > cue.srt
+          ffmpeg -loglevel error -f lavfi -i color=size=320x240:duration=2 -i cue.srt -c:v mpeg4 -c:s srt clip.mkv
+          anymd clip.mkv > video.md
+          grep -F 'Video: mpeg4, 320×240' video.md
+          grep -F '[00:00.100] 東京 Bonjour' video.md
+      - name: Transcribe recorded speech with bundled Qwen3-ASR
+        run: |
+          curl --retry 3 -fsSL https://raw.githubusercontent.com/ggml-org/whisper.cpp/c331e9ca30b539cb5104150cabd654b6d6cd011c/samples/jfk.wav -o speech.wav
+          echo '59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e  speech.wav' | sha256sum -c -
+          wheel/bin/anymd speech.wav --download-asr-model > speech.md
+          grep -Fi 'ask not what your country can do for you' speech.md
