@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.6.0
+
+### Minor Changes
+
+- Find every matching value in a local CSV, TSV or XLSX, even past the first 2,000 rows. `anymd lookup FILE KEY_FIELD EXACT_KEY VALUE_FIELD` and the MCP `read` tool's `lookup` option return compact JSON with original record numbers or sheet and cell references. The Markdown preview stays the same.
+
 ## 8.5.19
 
 ### Patch Changes

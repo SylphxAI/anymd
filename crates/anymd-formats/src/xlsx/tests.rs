@@ -203,3 +203,51 @@ fn malformed_input_is_invalid() {
     ));
     assert!(convert(b"PK\x03\x04broken", &Options::default()).is_err());
 }
+
+#[test]
+fn lookup_across_sparse_sheets_preserves_coordinates_and_saved_values() {
+    use crate::lookup;
+    use rust_xlsxwriter::Formula;
+    let mut book = Workbook::new();
+    let first = book.add_worksheet().set_name("A & B").unwrap();
+    first.write_string(2, 4, "id").unwrap();
+    first.write_string(2, 1, "v").unwrap();
+    first.write_string(3, 4, "042").unwrap();
+    first.write_string(4, 4, "42").unwrap();
+    first
+        .write_formula(4, 1, Formula::new("=3+4").set_result("9"))
+        .unwrap();
+    book.add_worksheet().write_string(0, 0, "other").unwrap();
+    let last = book.add_worksheet().set_name("表").unwrap();
+    last.write_string(0, 0, "id").unwrap();
+    last.write_string(0, 16383, "v").unwrap();
+    last.write_number(2001, 0, 42.0).unwrap();
+    last.write_number(1048575, 0, 42.0).unwrap();
+    last.write_string(1048575, 16383, "a\nb").unwrap();
+    let bytes = book.save_to_buffer().unwrap();
+    assert_eq!(
+        lookup(&bytes, "xlsx", "id", "42", "v").unwrap(),
+        r#"{"complete":true,"matches":[{"sheet":"A & B","cell":"B5","value":"9"},{"sheet":"表","cell":"XFD2002","value":""},{"sheet":"表","cell":"XFD1048576","value":"a\nb"}]}"#
+    );
+    assert!(lookup(&bytes[..bytes.len() / 2], "xlsx", "id", "0", "v").is_err());
+}
+
+#[test]
+fn lookup_dates_and_duplicate_headers() {
+    let data = workbook();
+    assert_eq!(
+        crate::lookup(&data, "xlsx", "Amount", "1200", "Day").unwrap(),
+        r#"{"complete":true,"matches":[{"sheet":"Revenue","cell":"D3","value":"2024-03-09"}]}"#
+    );
+    let mut book = Workbook::new();
+    for i in 0..2 {
+        let sheet = book.add_worksheet();
+        sheet.write_string(0, 0, "id").unwrap();
+        sheet.write_string(0, 1, "v").unwrap();
+        sheet.write_string(1, 0, "42").unwrap();
+        if i == 1 {
+            sheet.write_string(0, 2, "id").unwrap();
+        }
+    }
+    assert!(crate::lookup(&book.save_to_buffer().unwrap(), "xlsx", "id", "42", "v").is_err());
+}

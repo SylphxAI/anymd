@@ -9,6 +9,7 @@ mod evidence;
 mod inspect;
 mod lean;
 mod legacy;
+mod read_tool;
 
 pub use common::{
     PageNumber, PageSpecifier, PdfSource, ReadPdfAutoDetail, TrustReportRedaction,
@@ -20,6 +21,8 @@ pub use evidence::{
 pub use inspect::{Citation, CiteBoundingBox, CiteNormalization, InspectArgs, InspectOperation};
 pub use lean::{OutlineArgs, ReadArgs, SearchArgs};
 pub use legacy::{ComparePdfArgs, ReadPdfArgs, SearchPdfArgs};
+
+pub(crate) use read_tool::{Lookup, ReadToolArgs};
 
 #[cfg(test)]
 mod tests;

@@ -1,6 +1,8 @@
 //! XLSX/XLS/XLSB/ODS → Markdown: one table per sheet via calamine.
 
 mod input;
+mod lookup;
+pub(crate) use lookup::scan;
 mod render;
 mod workbook;
 

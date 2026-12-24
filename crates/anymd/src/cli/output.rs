@@ -8,6 +8,9 @@ anymd — any file → clean Markdown for AI agents
 Usage:
   anymd <file|url|dir>... [options]   Convert to Markdown on stdout
   anymd - [options]                   Convert stdin
+  anymd lookup FILE KEY_FIELD EXACT_KEY VALUE_FIELD [--allow-dir <path>] [--max-tokens <n>]
+                                      Return compact JSON from local CSV, TSV or XLSX (up to 256 MiB)
+                                      No partial answers; use -- before a key starting with a dash
   anymd outline <file|url> [--format tree|json]  Show the heading tree
   anymd search <query> [path|url...]  Search files and directories (default: .)
   anymd cite-check <pdf> <quote>... [-p <page>]  Verify PDF quote/page citations (anymd Pro)
@@ -52,7 +55,7 @@ Search options:
 
   -h, --help               Show this help
   -V, --version            Show the version
-      --                   Treat all following arguments as input paths
+      --                   Treat all following arguments as literal inputs
 
 Formats: PDF, DOCX, PPTX, XLSX/XLS/ODS, CSV/TSV, EPUB, HTML and web URLs, Markdown/text,
 images (metadata + OCR), audio/video (metadata, chapters, subtitles), SRT/VTT.";

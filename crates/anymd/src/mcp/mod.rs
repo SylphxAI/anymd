@@ -5,11 +5,13 @@ mod legacy;
 pub use legacy::LEGACY_TOOL_NAMES;
 
 use rmcp::{
-    handler::server::router::tool::ToolRouter, handler::server::wrapper::Parameters, tool,
-    tool_router, ErrorData,
+    handler::server::router::tool::ToolRouter,
+    handler::server::wrapper::Parameters,
+    model::{CallToolResult, ContentBlock},
+    tool, tool_router, ErrorData,
 };
 
-use crate::schema::{InspectArgs, OutlineArgs, ReadArgs, SearchArgs};
+use crate::schema::{InspectArgs, OutlineArgs, ReadArgs, ReadToolArgs, SearchArgs};
 use crate::source_access::SourceAccessPolicy;
 use crate::{lean, outline, pro};
 
@@ -46,19 +48,7 @@ impl PdfReaderMcp {
             pro_active: || pro::current_license().is_some(),
         }
     }
-}
 
-impl Default for PdfReaderMcp {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-#[tool_router]
-impl PdfReaderMcp {
-    #[tool(
-        description = "Read any document as clean Markdown: PDF, Word (DOCX), PowerPoint (PPTX), Excel (XLSX/XLS/ODS), CSV, EPUB, HTML or a web URL, Markdown/text, images (metadata + OCR), audio/video (metadata, chapters, subtitles). Pages/slides/sheets carry <!-- page N --> style markers for citation. Long documents stop at max_tokens (default 20000) and end with a cursor to continue; choose pages with pages: \"1-5,8\". A directory returns its readable files."
-    )]
     pub async fn read(
         &self,
         Parameters(args): Parameters<ReadArgs>,
@@ -76,6 +66,38 @@ impl PdfReaderMcp {
             .map_err(|error| {
                 ErrorData::internal_error(format!("read worker failed: {error}"), None)
             })?
+    }
+}
+
+impl Default for PdfReaderMcp {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[tool_router]
+impl PdfReaderMcp {
+    #[tool(
+        name = "read",
+        description = "Read any document as clean Markdown: PDF, Word (DOCX), PowerPoint (PPTX), Excel (XLSX/XLS/ODS), CSV, EPUB, HTML or a web URL, Markdown/text, images (metadata + OCR), audio/video (metadata, chapters, subtitles). Pages/slides/sheets carry <!-- page N --> style markers for citation. Long documents stop at max_tokens (default 20000) and end with a cursor to continue; choose pages with pages: \"1-5,8\". A directory returns its readable files. For an exact value from local CSV, TSV or XLSX, pass lookup: {key_field, key, value_field} with only source and optional max_tokens."
+    )]
+    pub(crate) async fn read_tool(
+        &self,
+        Parameters(args): Parameters<ReadToolArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let Some(lookup) = args.lookup else {
+            return self.read(Parameters(args.read)).await;
+        };
+        let policy = self.source_access.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            crate::lookup::run(&args.read.source, &lookup, args.read.max_tokens, &policy)
+        })
+        .await
+        .map_err(|_| ErrorData::internal_error("lookup worker failed", None))?;
+        Ok(match result {
+            Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]),
+            Err(message) => CallToolResult::error(vec![ContentBlock::text(message)]),
+        })
     }
 
     #[tool(

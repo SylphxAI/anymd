@@ -5,7 +5,8 @@ mod reader;
 mod response;
 mod selection;
 
-pub(in crate::lean) use budget::{budget_from, continuation_note, cut_point};
+pub(crate) use budget::budget_from;
+pub(in crate::lean) use budget::{continuation_note, cut_point};
 pub(in crate::lean) use reader::read_opened;
 pub(in crate::lean) use response::failed;
 pub(in crate::lean) use selection::describe_pages;

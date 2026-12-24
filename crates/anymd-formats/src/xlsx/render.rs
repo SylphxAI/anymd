@@ -39,7 +39,7 @@ pub(super) fn sheet(name: &str, range: Option<Range<Data>>) -> Result<String, Co
     })
 }
 
-fn cell(value: &Data) -> String {
+pub(super) fn cell(value: &Data) -> String {
     match value {
         Data::Empty => String::new(),
         Data::String(s) | Data::DateTimeIso(s) | Data::DurationIso(s) => s.clone(),
