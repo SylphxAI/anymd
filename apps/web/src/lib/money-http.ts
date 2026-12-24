@@ -5,9 +5,7 @@ type MoneyEndpoint = { origin: string; parent: string; pk: string };
 // Money returns RFC 9457 problems with a primary code and optional details.
 // Only the matching operation, status and code can select purchase-specific copy.
 function moneyError(path: string, status: number, problem: unknown) {
-  const body = problem as { code?: unknown; details?: unknown } | null;
-  if (path === 'portal_sessions:userCreate' && status === 412 && body?.code === 'INVALID_STATE' &&
-      Array.isArray(body.details) && body.details.some(detail => detail?.reason === 'no_customer')) return 'no_customer';
+  const body = problem as { code?: unknown } | null;
   if (path.startsWith('checkout_sessions/') && path.endsWith(':claim')) {
     if (status === 409 && body?.code === 'RESOURCE_ALREADY_EXISTS') return 'already_claimed';
     if (status === 404 && body?.code === 'RESOURCE_NOT_FOUND') return 'not_found';

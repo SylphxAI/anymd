@@ -5,7 +5,7 @@ import { knownEntrySurface } from '@/lib/entry-surface';
 import { consentText, consentVersion } from '@/lib/money-public.generated';
 import { reportCheckoutFailed } from '@/lib/checkout-failure-signal';
 import { appOrigin, failure, field, HttpError, json, sameOriginJson } from '@/lib/http';
-import { checkoutKey, entitlement, moneyConfig, moneyContext, processorUrl, readTokens } from '@/lib/money';
+import { checkoutKey, checkoutUrl, entitlement, moneyConfig, moneyContext, readTokens } from '@/lib/money';
 import { purchaseConversion } from '@/lib/purchase-conversion';
 import { moneyCall } from '@/lib/money-http';
 import { bindAtCheckout } from '@/lib/checkout-binding';
@@ -81,17 +81,12 @@ export async function POST({request, params, locals}: APIEvent) {
         void reportCheckoutFailed(request, data.analyticsGranted, key, entrySurface, error);
         throw error;
       });
-      const url = processorUrl(result.url, 'checkout');
+      const url = checkoutUrl(result.url);
       const prefix = ctx.money.parent + '/checkout_sessions/';
       const id = typeof result.name === 'string' && result.name.startsWith(prefix) ? result.name.slice(prefix.length) : '';
       void reportCheckoutStarted(request, data.analyticsGranted, id, currency, entrySurface);
       if (analyticsAllowed) await bindAtCheckout(request, id, data);
       return json({url, gpc:resolveEffectiveConsent({storedChoice:'granted'}, request.headers).analytics_storage === 'denied'}, 200, !analyticsAllowed && hasOfferPinCookie(request) ? { 'Set-Cookie': clearOfferPinCookie(request) } : {});
-    }
-    if (action === 'billing-portal') {
-      const jwt = await ctx.accessToken();
-      const result = await moneyCall(ctx.money, 'portal_sessions:userCreate', jwt, {subject, return_url:`${origin}/billing`});
-      return json({url:processorUrl(result.url,'billing-portal')});
     }
     return json({code:'not_found'},404);
   } catch (err) { return failure(err); }

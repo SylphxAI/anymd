@@ -1,12 +1,13 @@
 import { additionalCopy, strings } from '@/lib/funnel-copy';
 import { CampaignLink } from '@/lib/attribution-link';
-import { ArrowRight, ArrowUpRight, Check, Terminal } from 'lucide-solid';
+import { ArrowRight, Check, Terminal } from 'lucide-solid';
 import { A, useLocation, useSearchParams } from '@solidjs/router';
 import { createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch } from 'solid-js';
 import { useCookieConsent } from './cookie-consent';
 import { CopyButton } from './copy';
 import { SignOut, useSession } from './session';
 import { SylphxPasskeyEnroll } from '@sylphx/auth-solid';
+import { hostedPortals } from '@sylphx/sdk/portals';
 import { authRoute } from '@/lib/auth-route';
 import { currencies, consentText, type Currency, formatPrice, isCurrency, proAmount } from '@/lib/catalog';
 import { checkoutSurface } from '@/lib/funnel';
@@ -18,7 +19,6 @@ type Account = { plan: 'Free OSS' | 'Anymd Pro'; entitlementActive: boolean; fea
 const cliLogin = 'anymd login';
 const nativeConfig = JSON.stringify({ mcpServers: { anymd: { command: 'npx', args: ['-y', '@sylphx/anymd'] } } }, null, 2);
 const messages: Record<string, string> = {
-  no_customer: 'There is no billing record for this account yet. If you bought Pro before account checkout, recover your purchase first.',
   not_found: 'We couldn’t find a purchase to link. Check the link from your receipt, or contact support.',
   already_claimed: 'This purchase is already linked. Check your plan or contact support if it’s linked to the wrong account.',
   auth_unconfigured: 'Sign-in is not connected to this environment yet.',
@@ -139,8 +139,6 @@ export function AccountPanel(props: { billing?: boolean }) {
   };
   const user = () => activeSession()?.user;
   const [account, setAccount] = createSignal<Account | 'error' | null>(null);
-  const [notice, setNotice] = createSignal('');
-  const [pending, setPending] = createSignal(false);
   const plan = () => {
     const state = account();
     return state && state !== 'error' ? state.plan : undefined;
@@ -158,38 +156,35 @@ export function AccountPanel(props: { billing?: boolean }) {
       })
       .catch(() => { if (!controller.signal.aborted) setAccount('error'); });
   }));
-  return <Switch>
-    <Match when={!session()}><p role="status" class="notice">Checking your session…</p></Match>
-    <Match when={session() === 'error'}><p role="alert" class="notice">Sign-in is temporarily unavailable. Reload to try again.</p></Match>
-    <Match when={!user()}><section class="panel stack"><h2>Sign in to see your plan</h2><p class="muted">{activeSession()?.authConfigured ? 'See Pro access, billing and purchase recovery in one place.' : 'This environment isn’t connected to sign-in yet. Studio and the docs are open to everyone.'}</p><A href={props.billing ? '/sign-in?next=/billing' : '/sign-in?next=/dashboard'} class="button button-primary justify-self-start">Sign in <ArrowRight size={16} /></A></section></Match>
-    <Match when={user()}>
-      <div class="columns">
-        <section class="panel stack">
-          <span class="eyebrow"><Check size={16} /> YOUR PLAN</span>
-          <h2>{plan() ?? 'Plan status'}</h2>
-          <p class="muted">Signed in as {user()?.email ?? user()?.name ?? 'your Anymd account'}.</p>
-          {account() === 'error' && <p role="alert" class="notice">We couldn’t check your Pro access. No changes were made. Reload to check again.</p>}
-          {!account() && <p role="status" class="muted">Checking Pro access…</p>}
-          {plan() === 'Free OSS' && <CampaignLink href="/pricing" class="button button-primary justify-self-start">Upgrade to Anymd Pro <ArrowRight size={16} /></CampaignLink>}
-          {plan() === 'Anymd Pro' && <p class="notice">Your account has Anymd Pro access.</p>}
-          <div class="flex flex-wrap gap-2"><button disabled={pending()} type="button" class="button" onClick={async () => {
-            if (pending() || !user()) return;
-            setNotice(''); setPending(true);
-            try { const result = await request('billing-portal', {}); if (!result.url) throw new Error('The billing portal did not return a link.'); location.assign(result.url); }
-            catch (err) { setNotice(err instanceof Error ? err.message : 'Billing is unavailable.'); setPending(false); }
-          }}>{pending() ? 'Opening billing…' : 'Manage billing and invoices'} <ArrowUpRight size={15} /></button><SignOut /></div>
-          {notice() && <p role="status" class="notice">{notice()}</p>}
-          <SylphxPasskeyEnroll enabled={activeSession()?.methods?.passkey === true} routePrefix={authRoute} class="button" />
-          <A href="/recover" class="inline-link">Recover a legacy purchase</A>
-        </section>
-        <section class="panel stack"><span class="eyebrow"><Terminal size={16} /> LOCAL TOOLS</span><h2>Connect CLI or MCP</h2>
-          <CliLogin />
-          <p class="muted">Use this MCP configuration in Claude Desktop, Cursor or Windsurf. Free local conversion requires no account.</p>
-          <pre class="code-box"><code>{nativeConfig}</code></pre><div class="flex flex-wrap items-center gap-3"><CopyButton text={nativeConfig} analytics={{surface:'dashboard_mcp', command_kind:'mcp_config'}} label="Copy MCP config" /></div>
-        </section>
-      </div>
-    </Match>
-  </Switch>;
+  return <>
+    <div class="hosted-portals" innerHTML={hostedPortals({product:'AnyMD',base:'https://auth.anymd.sylphx.com'})} />
+    <Switch>
+      <Match when={!session()}><p role="status" class="notice">Checking your session…</p></Match>
+      <Match when={session() === 'error'}><p role="alert" class="notice">Sign-in is temporarily unavailable. Reload to try again.</p></Match>
+      <Match when={!user()}><section class="panel stack"><h2>Sign in to see your plan</h2><p class="muted">{activeSession()?.authConfigured ? 'See Pro access, billing and purchase recovery in one place.' : 'This environment isn’t connected to sign-in yet. Studio and the docs are open to everyone.'}</p><A href={props.billing ? '/sign-in?next=/billing' : '/sign-in?next=/dashboard'} class="button button-primary justify-self-start">Sign in <ArrowRight size={16} /></A></section></Match>
+      <Match when={user()}>
+        <div class="columns">
+          <section class="panel stack">
+            <span class="eyebrow"><Check size={16} /> YOUR PLAN</span>
+            <h2>{plan() ?? 'Plan status'}</h2>
+            <p class="muted">Signed in as {user()?.email ?? user()?.name ?? 'your Anymd account'}.</p>
+            {account() === 'error' && <p role="alert" class="notice">We couldn’t check your Pro access. No changes were made. Reload to check again.</p>}
+            {!account() && <p role="status" class="muted">Checking Pro access…</p>}
+            {plan() === 'Free OSS' && <CampaignLink href="/pricing" class="button button-primary justify-self-start">Upgrade to Anymd Pro <ArrowRight size={16} /></CampaignLink>}
+            {plan() === 'Anymd Pro' && <p class="notice">Your account has Anymd Pro access.</p>}
+            <div class="flex flex-wrap gap-2"><SignOut /></div>
+            <SylphxPasskeyEnroll enabled={activeSession()?.methods?.passkey === true} routePrefix={authRoute} class="button" />
+            <A href="/recover" class="inline-link">Recover a legacy purchase</A>
+          </section>
+          <section class="panel stack"><span class="eyebrow"><Terminal size={16} /> LOCAL TOOLS</span><h2>Connect CLI or MCP</h2>
+            <CliLogin />
+            <p class="muted">Use this MCP configuration in Claude Desktop, Cursor or Windsurf. Free local conversion requires no account.</p>
+            <pre class="code-box"><code>{nativeConfig}</code></pre><div class="flex flex-wrap items-center gap-3"><CopyButton text={nativeConfig} analytics={{surface:'dashboard_mcp', command_kind:'mcp_config'}} label="Copy MCP config" /></div>
+          </section>
+        </div>
+      </Match>
+    </Switch>
+  </>;
 }
 
 export function CliLogin() {

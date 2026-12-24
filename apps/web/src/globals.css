@@ -89,7 +89,10 @@ h1,h2,h3 { font-weight:750; letter-spacing:-.058em; line-height:1.04; margin:0; 
 .stack { display:grid; gap:15px; }
 .columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:start; }
 .notice { padding:12px 15px; border:1px solid var(--line); border-inline-start:3px solid var(--accent); border-radius:6px; background:var(--soft); }
-.inline-link { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+.hosted-portals nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; margin-bottom:24px; padding-block:8px; border-block:1px solid var(--line); }
+.hosted-portals a { display:inline-flex; align-items:center; min-height:44px; padding-inline:4px; overflow-wrap:anywhere; }
+.hosted-portals a:hover { text-decoration-thickness:2px; }
+.inline-link, .hosted-portals a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
 .price { font-size:clamp(28px,5vw,50px); line-height:1.1; letter-spacing:-.065em; font-weight:750; }
 .field { width:100%; max-width:100%; border:1px solid var(--line); background:var(--canvas); color:var(--ink); border-radius:6px; padding:9px 10px; min-height:44px; }
 .terms-control { display:flex; align-items:flex-start; gap:10px; font-size:14px; }

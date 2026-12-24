@@ -46,11 +46,10 @@ export function moneyContextForSession(request: Request, config: Config, active:
   return money ? { config, ...active, money, accessToken: () => moneyAccessToken(request, config, active.token) } : null;
 }
 
-export function processorUrl(value: unknown, door: 'checkout' | 'billing-portal') {
+export function checkoutUrl(value: unknown) {
   if (typeof value !== 'string') throw new HttpError(502, 'billing_unavailable');
   const url = new URL(value);
-  const host = door === 'checkout' ? 'checkout.stripe.com' : 'billing.stripe.com';
-  if (url.origin !== `https://${host}` || url.username || url.password) throw new HttpError(502, 'billing_unavailable');
+  if (url.origin !== 'https://checkout.stripe.com' || url.username || url.password) throw new HttpError(502, 'billing_unavailable');
   return url.toString();
 }
 

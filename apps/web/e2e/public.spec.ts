@@ -13,6 +13,29 @@ test('public and account entry points render without horizontal overflow', async
   expect(await index.text()).toContain('anymd Pro');
 });
 
+test.describe('Hosted services without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const route of ['/billing', '/dashboard', '/account']) {
+    test(`signed-out visitors can reach AnyMD services on ${route}`, async ({ page }) => {
+      await page.goto(route);
+      const nav = page.getByRole('navigation', { name: 'AnyMD services', exact: true });
+      await expect(nav.locator('strong')).toHaveText('AnyMD');
+      const links = nav.getByRole('link');
+      await expect(links).toHaveText(['Account', 'Organizations', 'Pricing', 'Billing', 'Privacy']);
+      for (const link of await links.all()) {
+        await expect(link).toHaveAttribute('href', /^https:\/\/auth\.anymd\.sylphx\.com\//);
+        await expect(link).toBeVisible();
+        expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      await links.first().focus();
+      await page.keyboard.press('Tab');
+      await expect(links.nth(1)).toBeFocused();
+      await expect(links.nth(1)).toHaveCSS('outline-style', 'solid');
+    });
+  }
+});
+
 test.describe('Python installation without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
