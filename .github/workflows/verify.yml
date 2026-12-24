@@ -393,7 +393,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: SylphxAI/.github/.github/actions/needs-pass@main # main
+      - uses: SylphxAI/.github/.github/actions/needs-pass@3bbd7afab21f454b3646cc7f1d8b8e637e146273
         with:
           needs: ${{ toJSON(needs) }}
           required: ${{ github.event_name == 'pull_request' && 'plan' || '' }}
