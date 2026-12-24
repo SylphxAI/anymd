@@ -151,7 +151,7 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
 name = "anymd"
-version = "8.5.19"
+version = "8.5.20"
 dependencies = [
  "anyhow",
  "anymd-core",
@@ -190,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "anymd-core"
-version = "8.5.19"
+version = "8.5.20"
 dependencies = [
  "anymd-formats",
  "anymd-pdf",
@@ -214,7 +214,7 @@ dependencies = [
 
 [[package]]
 name = "anymd-formats"
-version = "8.5.19"
+version = "8.5.20"
 dependencies = [
  "calamine",
  "csv",
@@ -267,7 +267,7 @@ dependencies = [
 
 [[package]]
 name = "anymd-ocr-vlm"
-version = "8.5.19"
+version = "8.5.20"
 dependencies = [
  "anyhow",
  "anymd-oar-ocr-vl",
@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "anymd-pdf"
-version = "8.5.19"
+version = "8.5.20"
 dependencies = [
  "anymd-pdf-extract",
  "flate2",
@@ -304,7 +304,7 @@ dependencies = [
 
 [[package]]
 name = "anymd-wasm"
-version = "8.5.19"
+version = "8.5.20"
 dependencies = [
  "anymd-core",
  "serde_json",
@@ -4284,9 +4284,9 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "sylphx-mcp-kit"
-version = "0.8.19"
+version = "0.8.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1bac60e710b53ec26e191f799d278842b3d4b1df9e3943ee3222d42d73f4585"
+checksum = "662d524f006c09ab13eb337d5b8d4262db2d99414e33b5eebada3ecb7a1f9729"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
