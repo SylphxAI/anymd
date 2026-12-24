@@ -336,6 +336,7 @@ html { scroll-padding-bottom:var(--cookie-space, 0px); }
 .pro-plan { border-color:var(--accent); }
 .checkout-stack { gap:10px; }
 .checkout-stack .button { min-height:44px; }
+.checkout-price h3 { font-size:18px; line-height:1.35; border-left:3px solid var(--accent); padding-left:10px; margin-bottom:8px; }
 .checkout-price .muted { font-size:14px; }
 .pro-proof { border-top:1px solid var(--line); padding-top:16px; margin-top:6px; }
 .pro-proof h3 { display:flex; align-items:center; gap:8px; font-size:20px; margin-bottom:12px; }

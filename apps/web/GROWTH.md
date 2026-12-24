@@ -1,0 +1,7 @@
+# Optional Growth runtime (isolated storefront)
+
+The public build needs no experiment dependencies. To exercise `pricing.offerEmphasis` in a private sandbox, provide the official **server-only** `@sylphxai/growth@0.1.5` package (including its built `dist/`) on Node's module path. For example, mount the unpacked package read-only at `/app/node_modules/@sylphxai/growth` with `Dockerfile.web`, or install it under `apps/web/node_modules/@sylphxai/growth` for local tests. Do not copy it into public assets or commit it. The SDK must include `operations.evaluate_subject`.
+
+Set `GROWTH_LIVEOPS_BASE_URL` to the isolated Growth origin and inject the corresponding `GROWTH_LIVEOPS_SERVER_KEY` and `GROWTH_LIVEOPS_SIGNING_SALT` on the server only. Use a signed-cache USD manifest for `anymd`, the existing `pricing-offer` layer and the two discrete variants in `docs/anymd-liveops-schema.json`. Use test-mode Money only. No configuration is needed for ordinary checkout; an unavailable SDK or unverified decision does not enable an experiment.
+
+`liveops-offer` is a decision, not a view. Growth owns assignment and permanent holdout. Only a visible presentation acknowledged by Growth (`liveops-presented`) can supply a checkout receipt. The signed cookie pins the decision through sign-in; it is insufficient for credit. Repeated presentations use the same event key. Match the Money metadata by product, subject and manifest version to the Growth `pricing_view`; never infer an arm from a checkout request or from the current manifest.
