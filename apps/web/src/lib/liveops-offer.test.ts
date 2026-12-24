@@ -22,6 +22,7 @@ function sandbox(arm = 'value_proof') {
   const receipt = { ...decision, accepted: true };
   const events: Record<string, unknown>[] = [];
   const sdk: Growth = {
+    generateIdempotencyKey: () => '01955ca4-57b1-7c50-9a41-b948b830e120',
     liveops: {
       async fetchSignedManifest() { return { manifest }; },
       async verifyManifestSignature() { return true; },

@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 export type OfferArm = 'control' | 'value_proof' | 'holdout';
 export type LiveOpsConfig = { baseUrl: string; serverKey: string; signingSalt: string };
 const knob = 'pricing.offerEmphasis';
@@ -20,6 +18,7 @@ type Manifest = {
 // Only the server runtime with the private official SDK installed can experiment.
 // Public/local builds without it must still support ordinary pricing and checkout.
 export type Growth = {
+  generateIdempotencyKey(): string;
   liveops: {
     fetchSignedManifest(salt: string): Promise<{ manifest: Manifest }>;
     verifyManifestSignature(salt: string, value: unknown, signature: string): Promise<boolean>;
@@ -30,11 +29,12 @@ export type Growth = {
 
 export async function growthClient(config: LiveOpsConfig): Promise<Growth> {
   const sdk = '@sylphxai/growth/client';
-  const { GrowthClient } = await import(/* @vite-ignore */ sdk);
-  return new GrowthClient({
+  const { GrowthClient, generateIdempotencyKey } = await import(/* @vite-ignore */ sdk);
+  const client = new GrowthClient({
     baseUrl: config.baseUrl, liveopsServerKey: config.serverKey, timeoutMs: 750,
     fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, redirect: 'error', cache: 'no-store' }),
   });
+  return { liveops: client.liveops, operations: client.operations, generateIdempotencyKey };
 }
 
 function emphasis(result: Result) {
@@ -56,7 +56,7 @@ export async function decideOffer(client: Growth, salt: string, subjectId: strin
   // Growth alone evaluates the subject, including permanent holdout and exclusions.
   const body = {
     workspace_id: workspace, product_slug: 'anymd', manifest_version: version, subject_id: subjectId,
-    nonce: randomUUID(), region: null, locale: null, channel: null, event_attributes: null,
+    nonce: client.generateIdempotencyKey(), region: null, locale: null, channel: null, event_attributes: null,
   };
   const { signature, ...decision } = await client.operations.evaluate_subject({ body });
   if (!await client.liveops.verifyManifestSignature(salt, ['growth.liveops.subject.v1', body, decision], signature) ||
