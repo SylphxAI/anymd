@@ -17,14 +17,13 @@ pub fn format_currency_price(code: &str) -> Option<(&'static str, &'static str)>
 pub fn pre_checkout_disclosure(currency_code: &str) -> String {
     let default = format_currency_price(DEFAULT_CURRENCY).unwrap();
     let (code, formatted) = format_currency_price(currency_code).unwrap_or(default);
-    let reference = default.1;
     let currencies = PRO_CURRENCIES
         .iter()
         .map(|(c, p)| format!("{c} ({p})"))
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "anymd Pro — {formatted} ({code}) one-time payment ({reference} once; 100-year offline licence for 1 person, applicable tax included).\n\
+        "anymd Pro — {formatted} ({code}) one-time payment (100-year offline licence for 1 person, applicable tax included).\n\
          Supported currencies (--currency <CODE>): {currencies}\n\
          Post-checkout activation: keep this terminal open and `anymd pro buy` saves your licence automatically as soon as payment completes; \
          or copy the token from the browser checkout confirmation page and run `anymd pro activate '<token>'`."

@@ -199,21 +199,17 @@ fn buy_loopback_child() {
     let mut money = checkout();
     money.api_origin = base;
     let expected: i32 = std::env::var("ANYMD_TEST_EXIT").unwrap().parse().unwrap();
-    assert_eq!(
-        run_with(
-            &p,
-            Some(&money),
-            &[
-                "buy".into(),
-                "--no-browser".into(),
-                "--json".into(),
-                "--email".into(),
-                "buyer@example.test".into(),
-                "--accept-terms".into(),
-            ]
-        ),
-        expected
-    );
+    let mut args = vec![
+        "buy".into(),
+        "--no-browser".into(),
+        "--json".into(),
+        "--email".into(),
+        "buyer@example.test".into(),
+        "--accept-terms".into(),
+    ];
+    let flags = std::env::var("ANYMD_TEST_FLAGS").unwrap();
+    args.extend(flags.split_whitespace().map(String::from));
+    assert_eq!(run_with(&p, Some(&money), &args), expected);
     assert_eq!(p.current().is_some(), expected == 0);
     assert_eq!(p.token_path().unwrap().exists(), expected == 0);
 }
@@ -225,7 +221,11 @@ fn buy_loopback_contract() {
     use std::net::TcpListener;
     use std::process::Command;
 
-    for (signer, expected) in [(1, 0), (2, 1)] {
+    for (signer, expected, flags, currency) in [
+        (1, 0, "", None),
+        (1, 0, "--currency jPy", Some("JPY")),
+        (2, 1, "--currency=usd", Some("USD")),
+    ] {
         let config = tempfile::tempdir().unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -284,6 +284,10 @@ fn buy_loopback_contract() {
                 reader.read_exact(&mut body).unwrap();
                 let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
                 if path.ends_with(":clientCreate") {
+                    assert_eq!(
+                        body.get("currency_code"),
+                        currency.map(serde_json::Value::from).as_ref()
+                    );
                     assert_eq!(body["product"], "anymd_pro");
                     assert_eq!(body["price"], "anymd_pro");
                     assert_eq!(body["quantity"], 1);
@@ -311,6 +315,7 @@ fn buy_loopback_contract() {
             .env_remove(TOKEN_ENV)
             .env("ANYMD_TEST_CHECKOUT", &base)
             .env("ANYMD_TEST_EXIT", expected.to_string())
+            .env("ANYMD_TEST_FLAGS", flags)
             .output()
             .unwrap();
         assert!(
@@ -355,7 +360,7 @@ fn pre_checkout_disclosure_and_multi_currency_selection() {
     assert_eq!(format_currency_price("INVALID"), None);
     let disclosure = pre_checkout_disclosure("GBP");
     assert!(disclosure.contains("£21.99 (GBP)"));
-    assert!(disclosure.contains("US$29 once"));
+    assert!(!disclosure.lines().next().unwrap().contains("US$29"));
     assert!(disclosure.contains("anymd pro activate '<token>'"));
     assert_eq!(
         run_with(
@@ -374,6 +379,19 @@ fn pre_checkout_disclosure_and_multi_currency_selection() {
             &policy(),
             Some(&checkout()),
             &["buy".into(), "--currency".into(), "INVALID".into()]
+        ),
+        2
+    );
+    assert_eq!(
+        run_with(
+            &policy(),
+            None,
+            &[
+                "buy".into(),
+                "--currency=USD".into(),
+                "--currency".into(),
+                "JPY".into()
+            ]
         ),
         2
     );
