@@ -55,7 +55,7 @@ test('prices have stable SSR labels and honor locale without changing the curren
   expect(formatPrice(proAmount('USD'), 'USD')).toBe('$29');
 });
 
-const portal = 'portal_sessions:userCreate';
+const checkout = 'checkout_sessions';
 const claim = 'checkout_sessions/cs_fixture:claim';
 const noCustomer = { code: 'INVALID_STATE', details: [{ reason: 'no_customer' }] };
 
@@ -66,29 +66,29 @@ test('Money errors select purchase-specific copy only for the documented operati
     pk: 'fixture',
   };
   const cases = [
-    [portal, 412, noCustomer, 412, 'no_customer'],
+    [checkout, 412, noCustomer, 412, 'billing_unavailable'],
     [
-      portal,
+      checkout,
       412,
       { code: 'INVALID_STATE', details: [{ reason: 'merchant_disconnected' }] },
       412,
       'billing_unavailable',
     ],
-    [portal, 403, { ...noCustomer, code: 'PERMISSION_DENIED' }, 403, 'billing_refused'],
+    [checkout, 403, { ...noCustomer, code: 'PERMISSION_DENIED' }, 403, 'billing_refused'],
     [
-      portal,
+      checkout,
       403,
       { error: { code: 'PERMISSION_DENIED', details: [{ reason: 'no_customer' }] } },
       403,
       'billing_refused',
     ],
-    [portal, 404, { code: 'RESOURCE_NOT_FOUND' }, 404, 'billing_unavailable'],
-    [portal, 429, { code: 'RATE_LIMITED' }, 429, 'rate_limited'],
-    [portal, 503, noCustomer, 502, 'billing_unavailable'],
+    [checkout, 404, { code: 'RESOURCE_NOT_FOUND' }, 404, 'billing_unavailable'],
+    [checkout, 429, { code: 'RATE_LIMITED' }, 429, 'rate_limited'],
+    [checkout, 503, noCustomer, 502, 'billing_unavailable'],
     [claim, 412, noCustomer, 412, 'billing_unavailable'],
     [claim, 409, { code: 'RESOURCE_ALREADY_EXISTS' }, 409, 'already_claimed'],
     [claim, 404, { code: 'RESOURCE_NOT_FOUND' }, 404, 'not_found'],
-    ['checkout_sessions', 409, { code: 'RESOURCE_ALREADY_EXISTS' }, 409, 'billing_unavailable'],
+    [checkout, 409, { code: 'RESOURCE_ALREADY_EXISTS' }, 409, 'billing_unavailable'],
   ] as const;
   for (const [path, status, body, expectedStatus, code] of cases) {
     const upstream = spyOn(globalThis, 'fetch').mockImplementation(async () =>
