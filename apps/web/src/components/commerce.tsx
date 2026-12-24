@@ -29,8 +29,8 @@ const messages: Record<string, string> = {
   rate_limited: 'Too many billing requests. Wait a moment before trying again.',
 };
 
-async function request(path: string, data: object) {
-  const res = await fetch('/api/anymd/' + path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
+async function request(path: string, data: object, signal?: AbortSignal) {
+  const res = await fetch('/api/anymd/' + path, { signal, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
   const result = await res.json();
   if (!res.ok) throw new Error(messages[result.code ?? result.error] ?? 'We couldn’t complete that request. If you already paid, check your account before trying again.');
   return result;
@@ -55,7 +55,9 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
   const [consent, setConsent] = createSignal(false);
   const [pending, setPending] = createSignal(false);
   const [notice, setNotice] = createSignal('');
-  const [offerState, setOfferState] = createSignal<{ variant: string; version: number | null }>({ variant: 'control', version: null });
+  let price!: HTMLDivElement;
+  const [valueProof, setValueProof] = createSignal(false);
+  const [exposure, setExposure] = createSignal<{ version: number; receipt: string }>();
   const priceLabel = (code: Currency) => formatPrice(proAmount(code), code, props.locales);
   createEffect(on([() => props.currency, entrySurface], () => {
     intent = undefined;
@@ -63,33 +65,51 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
   }, {defer:true}));
   createEffect(() => {
     const currency = props.currency;
-    if (!analytics.analyticsAllowed()) {
-      setOfferState({ variant: 'control', version: null });
-      return;
-    }
+    setExposure(undefined);
+    setValueProof(false);
+    if (currency !== 'USD' || !analytics.analyticsAllowed() || !window.IntersectionObserver) return;
     const controller = new AbortController();
+    const { signal } = controller;
+    const data = { currency, analyticsGranted: true };
     onCleanup(() => controller.abort());
-    void fetch('/api/anymd/liveops-offer', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currency, analyticsGranted: true }),
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        if (!res.ok || controller.signal.aborted) return;
-        const body = await res.json() as { exposed?: boolean; variant?: string; manifestVersion?: number | null };
-        if (!controller.signal.aborted) {
-          setOfferState({ variant: body.exposed && typeof body.variant === 'string' ? body.variant : 'control', version: body.exposed && typeof body.manifestVersion === 'number' ? body.manifestVersion : null });
-        }
-      })
-      .catch(() => { /* LiveOps presentation is optional and never blocks checkout */ });
+    void request('liveops-offer', data, signal).then(({ offer }) => {
+      if (signal.aborted || pending() || !offer || !['control', 'value_proof'].includes(offer.variant) ||
+          !Number.isSafeInteger(offer.manifestVersion) || !offer.render) return;
+      setValueProof(offer.variant === 'value_proof');
+      const target = price.querySelector(valueProof() ? 'h3' : '.price');
+      if (!target) { setValueProof(false); return; }
+      // A completed decision request is not a view. Observe the actual emphasis
+      // after layout, including when a background tab later becomes visible.
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.5 || document.hidden || signal.aborted || pending() ||
+            !target.isConnected || !analytics.analyticsAllowed() ||
+            target.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false) return;
+        observer.disconnect();
+        document.removeEventListener('visibilitychange', observe);
+        void request('liveops-presented', { ...data, offer }, signal).then(({ receipt }) => {
+          if (signal.aborted) return;
+          if (receipt) setExposure({ version: offer.manifestVersion, receipt });
+          else setValueProof(false);
+        }).catch(() => { if (!signal.aborted) setValueProof(false); });
+      }, { threshold: 0.5 });
+      function observe() {
+        observer.disconnect();
+        if (target && !document.hidden) observer.observe(target);
+      }
+      document.addEventListener('visibilitychange', observe, { signal });
+      signal.addEventListener('abort', () => observer.disconnect());
+      observe();
+    }).catch(() => { if (!signal.aborted) setValueProof(false); });
   });
   const user = () => {
     const state = session();
     return state && state !== 'error' && state.user;
   };
-  return <div class="stack checkout-stack" data-offer-variant={offerState().variant} data-offer-version={offerState().version ?? undefined}>
-    <div class="checkout-price">{!zh() && <div class="eyebrow">ONE-TIME PAYMENT</div>}<div class="price">{priceLabel(props.currency)}</div><p class="muted">{props.locale !== 'en' ? pricingCopy[props.locale].oneTime : 'Tax included. No subscription.'}</p></div>
+  return <div class="stack checkout-stack" data-offer-variant={valueProof() ? 'value_proof' : 'control'} data-offer-version={exposure()?.version}>
+    <div class="checkout-price" ref={price}>
+      <div aria-live="polite">{valueProof() && <h3>{pricingCopy[props.locale].proFeatures[1]}</h3>}</div>
+      {!zh() && <div class="eyebrow">ONE-TIME PAYMENT</div>}<div class="price">{priceLabel(props.currency)}</div><p class="muted">{props.locale !== 'en' ? pricingCopy[props.locale].oneTime : 'Tax included. No subscription.'}</p>
+    </div>
     <label><span class="mb-1 block text-sm font-semibold">{currencyLabel()}</span><select class="field" aria-label={currencyLabel()} disabled={!hydrated() || pending()} onChange={(event) => {
       const code = event.currentTarget.value;
       if (isCurrency(code)) setQuery({currency:code});
@@ -109,7 +129,7 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
           const checkout = intent ??= {key:checkoutIntent(), entrySurface:entrySurface()};
           const code = props.currency;
           const result = await request('checkout', {
-            currency:code, consent:consent(), checkoutIntent:checkout.key,
+            currency:code, consent:consent(), checkoutIntent:checkout.key, offerReceipt:exposure()?.receipt,
             entrySurface:checkout.entrySurface, analyticsGranted:analytics.analyticsAllowed(),
             adsGranted:analytics.adsAllowed(), attribution:analytics.checkoutTouch(),
           });

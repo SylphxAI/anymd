@@ -48,7 +48,7 @@ async function isolateBrowser(page: Page, region = 'DE') {
   await page.route('https://checkout.stripe.com/**', (route) => route.fulfill({ body: 'Hosted checkout fixture' }));
 }
 
-test.describe.serial('LiveOps offer_v1 version parity across sign-in', () => {
+test.describe.serial('LiveOps offer emphasis across sign-in', () => {
   let certDir = '';
   let authProc: ChildProcess | undefined;
   let appProc: ChildProcess | undefined;
@@ -132,9 +132,25 @@ test.describe.serial('LiveOps offer_v1 version parity across sign-in', () => {
     await page.request.post(authOrigin + '/test/liveops-reset');
     await isolateBrowser(page);
     await page.goto(appOrigin + '/pricing?currency=USD');
+    const response = page.waitForResponse(r => r.url() === appOrigin + '/api/anymd/liveops-offer');
     await page.getByRole('button', { name: 'Analytics only' }).click();
     const stack = page.locator('.checkout-stack');
+    // The public distribution intentionally runs without the private Growth SDK.
+    const sdk = '@sylphxai/growth/client';
+    const installed = await import(sdk).then(() => true, (err) => {
+      if (err.code === 'ERR_MODULE_NOT_FOUND' || err.code === 'MODULE_NOT_FOUND') return false;
+      throw err;
+    });
+    if (!installed) {
+      expect(await (await response).json()).toEqual({});
+      await expect(stack.getByRole('heading')).toHaveCount(0);
+      await expect(stack.getByRole('link', { name: 'Sign in to buy Pro' })).toBeVisible();
+      expect(await (await page.request.get(authOrigin + '/test/liveops-exposures')).json()).toEqual([]);
+      return;
+    }
+    await stack.scrollIntoViewIfNeeded();
     await expect(stack).toHaveAttribute('data-offer-version', '7');
+    await expect(stack.getByRole('heading', { name: 'PDF cite-check with exact page & bounding-box proof' })).toBeVisible();
     await expect.poll(async () => (await (await page.request.get(authOrigin + '/test/liveops-exposures')).json()).length).toBe(1);
     const exposuresBefore = await (await page.request.get(authOrigin + '/test/liveops-exposures')).json() as { manifest_version: number; subject_id: string }[];
     expect(exposuresBefore[0].manifest_version).toBe(7);
@@ -147,7 +163,9 @@ test.describe.serial('LiveOps offer_v1 version parity across sign-in', () => {
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByLabel('6-digit code').fill('123456');
     await expect(page).toHaveURL(appOrigin + '/pricing?currency=USD');
+    await stack.scrollIntoViewIfNeeded();
     await expect(stack).toHaveAttribute('data-offer-version', '7');
+    await expect(stack.getByRole('heading', { name: 'PDF cite-check with exact page & bounding-box proof' })).toBeVisible();
     expect(await (await page.request.get(authOrigin + '/test/liveops-exposures')).json()).toHaveLength(1);
 
     const checkoutRes = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/anymd/checkout');
@@ -172,6 +190,31 @@ test.describe.serial('LiveOps offer_v1 version parity across sign-in', () => {
     expect(eurRes.ok()).toBe(true);
     const eurMeta = await (await page.request.get(authOrigin + '/test/checkout-metadata?intent=' + eurIntent)).json();
     expect(eurMeta).toEqual({ entry_surface: 'pricing' });
+  });
+
+  test('a decision below the fold is not a view and a rejected acknowledgement restores ordinary pricing', async ({ page }) => {
+    await isolateBrowser(page);
+    await page.setViewportSize({ width: 375, height: 280 });
+    const offer = { variant: 'value_proof', manifestVersion: 7, render: 'fixture' };
+    let views = 0;
+    await page.route('**/api/anymd/liveops-offer', route => route.fulfill({ json: { offer } }));
+    await page.route('**/api/anymd/liveops-presented', route => {
+      expect(route.request().postDataJSON().offer).toEqual(offer);
+      views++;
+      return route.fulfill({ json: {} });
+    });
+    await page.goto(appOrigin + '/pricing?currency=USD');
+    await page.getByRole('button', { name: 'Analytics only' }).click();
+    const stack = page.locator('.checkout-stack');
+    const proof = stack.getByRole('heading', { name: 'PDF cite-check with exact page & bounding-box proof' });
+    await expect(proof).toBeAttached();
+    await expect(proof).not.toBeInViewport();
+    expect(views).toBe(0);
+    await proof.scrollIntoViewIfNeeded();
+    await expect(proof).toHaveCount(0);
+    expect(views).toBe(1);
+    expect(await stack.getAttribute('data-offer-version')).toBeNull();
+    await expect(stack.getByRole('link', { name: 'Sign in to buy Pro' })).toBeVisible();
   });
 
   test('unexhibited routes, rejected consent, and Sec-GPC emit zero exposures, assignment, or click IDs', async ({ page, context }) => {

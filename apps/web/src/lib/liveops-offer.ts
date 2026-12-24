@@ -1,26 +1,10 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { confirmExposure, decideOffer, growthClient, type OfferArm, type LiveOpsConfig } from './growth-offer';
 import { isCurrency, type Currency } from './catalog';
 import { checkoutAnalyticsAllowed } from './signal-server';
 
 export const offerPinCookieName = 'anymd_offer_v1';
 export const offerPinTtlSeconds = 7 * 24 * 60 * 60;
-export type OfferVariant = 'control' | 'value_proof';
-export type OfferArm = OfferVariant | 'holdout';
-
-export type LiveOpsConfig = {
-  baseUrl: string;
-  serverKey: string;
-  signingSalt: string;
-};
-
-export type VerifiedLiveOpsManifest = {
-  product_slug: 'anymd';
-  manifest_version: number;
-  currency: Currency;
-  holdout_bps: number;
-  arms: { arm_key: OfferVariant; weight_bps: number }[];
-};
-
 export type PinnedOffer = {
   seed: string;
   expiry: number;
@@ -30,34 +14,8 @@ export type PinnedOffer = {
   currency: Currency;
 };
 
-export type OfferPresentationResult = {
-  exposed: boolean;
-  variant: OfferVariant;
-  manifestVersion: number | null;
-  currency: Currency;
-  reusedPin: boolean;
-  setCookie?: string;
-};
-
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
-const FRESH_TTL_MS = 30_000;
-const STALE_TTL_MS = 120_000;
-const FETCH_TIMEOUT_MS = 600;
-const FUNNEL_TIMEOUT_MS = 750;
 const PIN_PATTERN = /^([a-f0-9]{32})\.([0-9]{10})\.([1-9]\d{0,8})\.(control|value_proof|holdout)\.([A-Z]{3})\.([A-Za-z0-9_-]{43})$/;
-
-type ManifestCache = {
-  key: string;
-  manifest: VerifiedLiveOpsManifest;
-  etag?: string;
-  fetchedAtMs: number;
-};
-
-let manifestCache: ManifestCache | null = null;
-
-export function resetLiveOpsManifestCacheForTest(): void {
-  manifestCache = null;
-}
 
 export function liveOpsConfig(env: Record<string, string | undefined> = process.env): LiveOpsConfig | null {
   const serverKey = env.GROWTH_LIVEOPS_SERVER_KEY?.trim();
@@ -74,100 +32,8 @@ export function liveOpsConfig(env: Record<string, string | undefined> = process.
   }
 }
 
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, v]) => v !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return '{' + entries.map(([k, v]) => JSON.stringify(k) + ':' + canonicalJson(v)).join(',') + '}';
-}
-
-export function signLiveOpsManifestPayload(manifest: unknown, signingSalt: string): string {
-  return createHmac('sha256', signingSalt).update(canonicalJson(manifest)).digest('hex');
-}
-
-function safeHexEqual(a: string, b: string): boolean {
-  if (!/^[a-f0-9]{64}$/i.test(a) || !/^[a-f0-9]{64}$/i.test(b)) return false;
-  return timingSafeEqual(Buffer.from(a.toLowerCase(), 'hex'), Buffer.from(b.toLowerCase(), 'hex'));
-}
-
-function extractOfferArms(layers: unknown): { arm_key: OfferVariant; weight_bps: number }[] | null {
-  if (!Array.isArray(layers)) return null;
-  for (const layer of layers) {
-    if (!layer || typeof layer !== 'object') continue;
-    const knobs = (layer as { knobs?: unknown }).knobs;
-    if (!Array.isArray(knobs)) continue;
-    for (const knob of knobs) {
-      if (!knob || typeof knob !== 'object') continue;
-      const rec = knob as { knob_id?: unknown; arms?: unknown };
-      if (rec.knob_id !== 'pricing.offerEmphasis') continue;
-      if (!Array.isArray(rec.arms) || rec.arms.length === 0) {
-        return [{ arm_key: 'control', weight_bps: 10_000 }];
-      }
-      const parsed: { arm_key: OfferVariant; weight_bps: number }[] = [];
-      for (const item of rec.arms) {
-        if (!item || typeof item !== 'object') return null;
-        const armRec = item as { arm_key?: unknown; weight_bps?: unknown };
-        if (armRec.arm_key !== 'control' && armRec.arm_key !== 'value_proof') return null;
-        if (typeof armRec.weight_bps !== 'number' || !Number.isInteger(armRec.weight_bps) || armRec.weight_bps < 0) return null;
-        parsed.push({ arm_key: armRec.arm_key, weight_bps: armRec.weight_bps });
-      }
-      return parsed;
-    }
-  }
-  return null;
-}
-
-export function verifySignedManifest(rawBody: string, signingSalt: string): VerifiedLiveOpsManifest | null {
-  try {
-    const envelope = JSON.parse(rawBody) as { manifest?: unknown; signature?: unknown };
-    if (!envelope || typeof envelope !== 'object' || !envelope.manifest || typeof envelope.manifest !== 'object') return null;
-    if (typeof envelope.signature !== 'string') return null;
-    const expected = signLiveOpsManifestPayload(envelope.manifest, signingSalt);
-    if (!safeHexEqual(envelope.signature, expected)) return null;
-    const m = envelope.manifest as Record<string, unknown>;
-    if (m.product_slug !== 'anymd' || m.list_price_parity_locked !== true) return null;
-    if (typeof m.manifest_version !== 'number' || !Number.isSafeInteger(m.manifest_version) || m.manifest_version <= 0) return null;
-    const currencyRaw = typeof m.currency === 'string' ? m.currency : 'USD';
-    if (!isCurrency(currencyRaw)) return null;
-    const holdout = typeof m.holdout_bps === 'number' && Number.isInteger(m.holdout_bps) && m.holdout_bps >= 0 && m.holdout_bps <= 10_000
-      ? m.holdout_bps : null;
-    if (holdout === null) return null;
-    const arms = extractOfferArms(m.layers);
-    if (!arms) return null;
-    return {
-      product_slug: 'anymd',
-      manifest_version: m.manifest_version,
-      currency: currencyRaw,
-      holdout_bps: holdout,
-      arms,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function bucketBps(input: string): number {
-  return Number(createHash('sha256').update(input).digest().readBigUInt64BE(0) % 10_000n);
-}
-
-export function assignOfferArm(manifest: VerifiedLiveOpsManifest, signingSalt: string, subjectId: string): OfferArm {
-  if (bucketBps('growth.liveops.holdout.v1|' + signingSalt + '|' + subjectId) < manifest.holdout_bps) return 'holdout';
-  const totalWeight = manifest.arms.reduce((sum, arm) => sum + arm.weight_bps, 0);
-  if (totalWeight <= 0) return 'control';
-  const slot = bucketBps([signingSalt, 'pricing-offer', subjectId].join('\x1f')) % totalWeight;
-  let acc = 0;
-  for (const arm of manifest.arms) {
-    acc += arm.weight_bps;
-    if (slot < acc) return arm.arm_key;
-  }
-  return 'control';
-}
-
-// Legacy pins could be issued without confirmed reporting.
 function pinMac(signingSalt: string, payload: string): string {
-  return createHmac('sha256', signingSalt).update(JSON.stringify(['anymd.liveops.pin.v2', payload])).digest('base64url');
+  return createHmac('sha256', signingSalt).update(JSON.stringify(['anymd.liveops.pin.v3', payload])).digest('base64url');
 }
 
 export function subjectFromSeed(seed: string): string {
@@ -229,181 +95,68 @@ export function readPinnedOffer(request: Request, signingSalt: string, nowSec = 
   };
 }
 
-export async function fetchActiveManifest(
-  config: LiveOpsConfig,
-  send: typeof fetch = fetch,
-  nowMs = Date.now(),
-): Promise<VerifiedLiveOpsManifest | null> {
-  const cacheKey = config.baseUrl + '|' + config.signingSalt;
-  if (manifestCache && manifestCache.key === cacheKey && nowMs - manifestCache.fetchedAtMs < FRESH_TTL_MS) {
-    return manifestCache.manifest;
-  }
-  const headers: Record<string, string> = {
-    Authorization: 'Bearer ' + config.serverKey,
-    Accept: 'application/json',
-  };
-  if (manifestCache && manifestCache.key === cacheKey && manifestCache.etag) {
-    headers['If-None-Match'] = manifestCache.etag;
-  }
-  try {
-    const response = await send(config.baseUrl + '/v1/liveops/runtime/manifest?mode=signed', {
-      method: 'GET',
-      headers,
-      redirect: 'error',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (response.status === 304 && manifestCache && manifestCache.key === cacheKey) {
-      manifestCache = { ...manifestCache, fetchedAtMs: nowMs };
-      return manifestCache.manifest;
-    }
-    if (response.ok) {
-      const verified = verifySignedManifest(await response.text(), config.signingSalt);
-      if (verified) {
-        manifestCache = { key: cacheKey, manifest: verified, etag: response.headers.get('etag') ?? undefined, fetchedAtMs: nowMs };
-        return verified;
-      }
-    }
-  } catch {
-    /* Growth unavailability must never delay or fail pricing/checkout */
-  }
-  if (manifestCache && manifestCache.key === cacheKey && nowMs - manifestCache.fetchedAtMs < STALE_TTL_MS) {
-    return manifestCache.manifest;
-  }
-  return null;
-}
-
-async function confirmAssignment(
-  config: LiveOpsConfig,
-  pin: Pick<PinnedOffer, 'subjectId' | 'manifestVersion' | 'arm' | 'currency'>,
-  send: typeof fetch,
-): Promise<boolean> {
-  try {
-    const response = await send(config.baseUrl + '/v1/liveops/runtime/manifest?subject_id=' + pin.subjectId, {
-      method: 'GET', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: { Authorization: 'Bearer ' + config.serverKey, Accept: 'application/json' },
-    });
-    if (!response.ok) return false;
-    const { signature, ...decision } = await response.json();
-    if (typeof signature !== 'string' || !safeHexEqual(signature, signLiveOpsManifestPayload(decision, config.signingSalt))) return false;
-    const assignment = decision.assignments?.['pricing.offerEmphasis'];
-    const expected = pin.arm === 'holdout' ? 'control' : pin.arm;
-    if (decision.accepted === false || decision.excluded || decision.list_price_parity_locked !== true || decision.manifest_version !== pin.manifestVersion ||
-        decision.in_holdout !== (pin.arm === 'holdout') || assignment?.layer_id !== 'pricing-offer' ||
-        assignment.kind !== 'discrete_variant' || assignment.arm_key !== expected) return false;
-    // Anymd only supports emphasis, never a price override.
-    return !Object.hasOwn(assignment.payload ?? {}, 'offer_v1');
-  } catch {
-    return false;
-  }
-}
-
 // Growth safe_label accepts UUIDs, not raw 64-character subject hashes.
 function exposureId(subject: string, version: number, currency: string): string {
   const hex = createHash('sha256').update(JSON.stringify([subject, version, currency])).digest('hex');
   return [hex.slice(0, 8), hex.slice(8, 12), '8' + hex.slice(13, 16), 'a' + hex.slice(17, 20), hex.slice(20, 32)].join('-');
 }
 
-async function reportOfferExposure(
-  config: LiveOpsConfig,
-  pin: { subjectId: string; manifestVersion: number; arm: OfferArm; currency: Currency },
-  send: typeof fetch,
-): Promise<boolean> {
+// A decision can survive sign-in, but it isn't an exposure. Only the page that
+// acknowledges a rendered offer gets a checkout receipt, never an ambient cookie.
+function proof(salt: string, pin: PinnedOffer, purpose: 'render' | 'checkout') {
+  return pinMac(salt, [purpose, pin.seed, pin.expiry, pin.manifestVersion, pin.arm, pin.currency].join('.'));
+}
+
+function matches(input: unknown, expected: string) {
+  return typeof input === 'string' && /^[A-Za-z0-9_-]{43}$/.test(input) && timingSafeEqual(Buffer.from(input), Buffer.from(expected));
+}
+
+type Options = { env?: Record<string, string | undefined>; client?: typeof growthClient };
+type Presentation = { variant: OfferArm; manifestVersion: number; render: string };
+
+export async function pricingOffer(request: Request, currency: Currency, granted: unknown, options?: Options):
+Promise<{ offer?: Presentation; setCookie?: string }> {
+  if (!checkoutAnalyticsAllowed(request, granted)) return hasOfferPinCookie(request) ? { setCookie: clearOfferPinCookie(request) } : {};
+  const config = liveOpsConfig(options?.env);
+  if (!config || currency !== 'USD') return {};
   try {
-    const response = await send(`${config.baseUrl}/v1/liveops/runtime/funnel-events`, {
-      method: 'POST',
-      redirect: 'error',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(FUNNEL_TIMEOUT_MS),
-      headers: { Authorization: `Bearer ${config.serverKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        subject_id: pin.subjectId,
-        manifest_version: pin.manifestVersion,
-        event_type: 'pricing_view',
-        surface: 'pricing',
-        idempotency_key: 'pricing_offer:' + exposureId(pin.subjectId, pin.manifestVersion, pin.currency),
-        metadata: { currency: pin.currency },
-      }),
-    });
-    if (!response.ok) return false;
-    const event = await response.json();
-    return event.accepted === true && !event.excluded && event.in_holdout === (pin.arm === 'holdout') &&
-      event.assignments?.['pricing.offerEmphasis']?.arm_key === (pin.arm === 'holdout' ? 'control' : pin.arm);
-  } catch {
-    return false;
-  }
+    const salt = config.signingSalt;
+    let pin = readPinnedOffer(request, salt);
+    let setCookie: string | undefined;
+    if (!pin) {
+      const seed = randomBytes(16).toString('hex');
+      const subjectId = subjectFromSeed(seed);
+      const decision = await decideOffer(await (options?.client ?? growthClient)(config), salt, subjectId);
+      if (!decision) return {};
+      pin = { seed, subjectId, currency, expiry: Math.floor(Date.now() / 1000) + offerPinTtlSeconds, ...decision };
+      setCookie = formatOfferPinCookie(request, salt, pin);
+    }
+    if (pin.arm === 'holdout' || pin.currency !== currency) return { setCookie };
+    return { setCookie, offer: { variant: pin.arm, manifestVersion: pin.manifestVersion, render: proof(salt, pin, 'render') } };
+  } catch { return {}; }
 }
 
-export async function presentPricingOffer(
-  request: Request,
-  currency: Currency,
-  analyticsGranted: unknown,
-  options?: { env?: Record<string, string | undefined>; send?: typeof fetch; nowMs?: number },
-): Promise<OfferPresentationResult> {
-  const allowed = checkoutAnalyticsAllowed(request, analyticsGranted);
-  if (!allowed) {
-    return {
-      exposed: false,
-      variant: 'control',
-      manifestVersion: null,
-      currency,
-      reusedPin: false,
-      ...(hasOfferPinCookie(request) ? { setCookie: clearOfferPinCookie(request) } : {}),
-    };
-  }
+export async function acknowledgeOffer(request: Request, currency: Currency, granted: unknown, rendered: unknown, options?: Options) {
+  if (currency !== 'USD' || !checkoutAnalyticsAllowed(request, granted)) return;
   const config = liveOpsConfig(options?.env);
-  if (!config) {
-    return { exposed: false, variant: 'control', manifestVersion: null, currency, reusedPin: false };
-  }
-  const nowMs = options?.nowMs ?? Date.now();
-  const nowSec = Math.floor(nowMs / 1000);
-  const existing = readPinnedOffer(request, config.signingSalt, nowSec);
-  // Preserve the originally exhibited offer version across manifest updates and sign-in.
-  if (existing && existing.currency === currency) {
-    return {
-      exposed: true,
-      variant: existing.arm === 'holdout' ? 'control' : existing.arm,
-      manifestVersion: existing.manifestVersion,
-      currency: existing.currency,
-      reusedPin: true,
-    };
-  }
-  const send = options?.send ?? fetch;
-  const manifest = await fetchActiveManifest(config, send, nowMs);
-  if (!manifest || manifest.currency !== currency) {
-    return { exposed: false, variant: 'control', manifestVersion: null, currency, reusedPin: false };
-  }
-  const seed = existing ? existing.seed : randomBytes(16).toString('hex');
-  const subjectId = subjectFromSeed(seed);
-  const arm = assignOfferArm(manifest, config.signingSalt, subjectId);
-  const expiry = nowSec + offerPinTtlSeconds;
-  const candidate = { subjectId, manifestVersion: manifest.manifest_version, arm, currency };
-  if (!await confirmAssignment(config, candidate, send) || !await reportOfferExposure(config, candidate, send)) {
-    return { exposed: false, variant: 'control', manifestVersion: null, currency, reusedPin: false };
-  }
-  const setCookie = formatOfferPinCookie(request, config.signingSalt, { seed, expiry, manifestVersion: manifest.manifest_version, arm, currency }, nowSec);
-  return {
-    exposed: true,
-    variant: arm === 'holdout' ? 'control' : arm,
-    manifestVersion: manifest.manifest_version,
-    currency,
-    reusedPin: false,
-    setCookie,
-  };
+  if (!config) return;
+  const pin = readPinnedOffer(request, config.signingSalt);
+  const offer = rendered as Partial<Presentation> | undefined;
+  if (!pin || pin.currency !== currency || pin.arm === 'holdout' || offer?.variant !== pin.arm ||
+      offer.manifestVersion !== pin.manifestVersion || !matches(offer.render, proof(config.signingSalt, pin, 'render'))) return;
+  try {
+    const client = await (options?.client ?? growthClient)(config);
+    if (await confirmExposure(client, pin, exposureId(pin.subjectId, pin.manifestVersion, currency))) {
+      return proof(config.signingSalt, pin, 'checkout');
+    }
+  } catch { /* No confirmed presentation, no credit. */ }
 }
 
-// Resolves only an exhibited, cryptographically verified offer matching the checkout currency.
-// Never performs a fresh manifest lookup so mid-session rollouts cannot rewrite attribution.
-export function resolveCheckoutLiveOps(
-  request: Request,
-  analyticsGranted: unknown,
-  currency: Currency,
-  options?: { env?: Record<string, string | undefined>; nowSec?: number },
-): { subjectId: string; manifestVersion: string } | undefined {
-  if (!checkoutAnalyticsAllowed(request, analyticsGranted)) return undefined;
+export function resolveCheckoutLiveOps(request: Request, granted: unknown, currency: Currency, receipt: unknown, options?: Options) {
+  if (currency !== 'USD' || !checkoutAnalyticsAllowed(request, granted)) return;
   const config = liveOpsConfig(options?.env);
-  if (!config) return undefined;
-  const pin = readPinnedOffer(request, config.signingSalt, options?.nowSec);
-  if (!pin || pin.currency !== currency) return undefined;
+  if (!config) return;
+  const pin = readPinnedOffer(request, config.signingSalt);
+  if (!pin || pin.arm === 'holdout' || pin.currency !== currency || !matches(receipt, proof(config.signingSalt, pin, 'checkout'))) return;
   return { subjectId: pin.subjectId, manifestVersion: String(pin.manifestVersion) };
 }
