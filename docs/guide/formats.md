@@ -79,7 +79,7 @@ One section per chapter in spine order, plus title and author, with images [expo
 
 ## HTML and URLs
 
-The main article only: navigation, cookie banners, and sidebars are dropped. Relative links are resolved, and code blocks keep their language. URL fetches are guarded; see [Security](./security).
+The main article only: navigation, cookie banners, and sidebars are dropped. Relative links are resolved, and code blocks keep their language. See [remote URL policy](../security/remote-url-policy.md).
 
 ## Markdown, text, JSON
 

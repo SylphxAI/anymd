@@ -5,7 +5,7 @@ Checked against the [repository advisories](https://github.com/SylphxAI/anymd/se
 ## Restricting local files
 
 Configure `--allow-dir` or `MCP_PDF_ALLOWED_DIRS` as described in the
-[security guide](../guide/security.md). Without a configured directory list,
+[CLI guide](../guide/cli.md). Without a configured directory list,
 local access is unrestricted by default. With a list, `pdf_compare` checks
 both inputs and refuses the comparison if either lies outside the allowed
 roots. The comparison fix shipped in 8.5.5. For media files, the later 8.5.10
