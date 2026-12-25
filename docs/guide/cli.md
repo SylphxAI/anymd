@@ -80,7 +80,7 @@ With no file arguments and a piped stdin (which is how MCP clients launch it), `
 
 | Option | Description |
 |---|---|
-| `--allow-dir=<path>` | Confine file access to this directory (repeatable). See [Security](./security). |
+| `--allow-dir=<path>` | Confine file access to this directory (repeatable). Repeat the flag for additional directories. |
 | `-h, --help` | Show help |
 | `-V, --version` | Show the version |
 | `--` | Treat all following arguments as input paths, including names starting with `-` |

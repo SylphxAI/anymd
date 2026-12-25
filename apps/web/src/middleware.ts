@@ -16,6 +16,7 @@ export default createMiddleware({ onRequest({ request, response }) {
   // Keep auth and payment proof URLs out of outbound referrers.
   const url = new URL(request.url);
   if (request.method === 'GET' || request.method === 'HEAD') {
+    if (/^\/terms\/?$/.test(url.pathname)) return new Response(null, { status: 308, headers: { Location: '/legal/terms' } });
     if (/^\/pro\/?$/.test(url.pathname)) return new Response(null, { status: 308, headers: { Location: proPricingTarget(url.search) } });
     const legacy = legacyRedirect(url);
     if (legacy === false) return new Response(null, { status: 400 });

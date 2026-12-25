@@ -20,6 +20,14 @@ const cases = [
   ['/index.html', '/'],
 ];
 
+test('/terms leads to the existing site terms', async ({ request }) => {
+  for (const path of ['/terms', '/terms/']) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    expect(new URL(response.url()).pathname).toBe('/legal/terms');
+  }
+});
+
 test('legacy Pages URLs return permanent redirects with exact local locations', async ({ request }) => {
   for (const [from, to] of cases) {
     const response = await request.get(from, { maxRedirects: 0 });
