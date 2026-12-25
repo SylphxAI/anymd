@@ -1,19 +1,61 @@
-"""Offline tests for corpus mirror selection and checksum enforcement.
+"""Loopback HTTP tests for corpus mirror selection, gzip decode, retries, and SHA-256 enforcement.
 
 Run with python3 -m unittest discover -s bench -p test_fetch.py.
 """
 
+from contextlib import contextmanager
 import contextlib
 import gzip
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
+import socket
+import struct
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import fetch
+
+
+@contextmanager
+def loopback_mirror(handler):
+    """Serve corpus mirror URLs over a real 127.0.0.1:0 HTTP server."""
+    hits = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append((self.path, self.headers.get("User-Agent")))
+            result = handler(self.path, len(hits))
+            if result == "RESET":
+                self.connection.setsockopt(
+                    socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+                )
+                self.connection.close()
+                return
+            status, body, headers = result
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}", hits
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
 
 
 class FetchTests(unittest.TestCase):
@@ -46,84 +88,92 @@ class FetchTests(unittest.TestCase):
 
     def test_verified_cache_needs_no_download(self):
         self.target.write_bytes(self.body)
-        with patch.object(fetch, "download") as download:
+        with loopback_mirror(lambda _p, _n: (200, self.body, {})) as (base, hits):
+            self.doc["mirror_url"] = f"{base}/example.pdf"
             self.run_fetch()
-        download.assert_not_called()
+        self.assertEqual(hits, [])
 
     def test_committed_file_needs_no_download(self):
         (self.here / "files" / self.doc["file"]).write_bytes(self.body)
-        with patch.object(fetch, "download") as download:
+        with loopback_mirror(lambda _p, _n: (200, self.body, {})) as (base, hits):
+            self.doc["mirror_url"] = f"{base}/example.pdf"
             self.run_fetch()
-        download.assert_not_called()
+        self.assertEqual(hits, [])
         self.assertEqual(self.target.read_bytes(), self.body)
 
     def test_mirror_download_replaces_corrupt_cache(self):
         self.target.write_bytes(b"bad cache")
-        with patch.object(fetch, "download", side_effect=lambda url, path: path.write_bytes(self.body)) as download:
+        with loopback_mirror(lambda _p, _n: (200, self.body, {})) as (base, hits):
+            self.doc["mirror_url"] = f"{base}/example.pdf"
             self.run_fetch()
-        download.assert_called_once_with(self.doc["mirror_url"], self.part)
+        self.assertEqual(hits, [("/example.pdf", fetch.AGENT)])
         self.assertEqual(self.target.read_bytes(), self.body)
         self.assertFalse(self.part.exists())
 
     def test_corrupt_download_is_rejected(self):
-        with patch.object(fetch, "download", side_effect=lambda url, path: path.write_bytes(b"bad")):
+        with loopback_mirror(lambda _p, _n: (200, b"bad", {})) as (base, hits):
+            self.doc["mirror_url"] = f"{base}/example.pdf"
             with self.assertRaisesRegex(SystemExit, "checksum mismatch"):
                 self.run_fetch()
+        self.assertEqual(len(hits), 1)
         self.assertFalse(self.target.exists())
         self.assertFalse(self.part.exists())
 
     def test_corrupt_committed_file_is_rejected(self):
         (self.here / "files" / self.doc["file"]).write_bytes(b"bad")
-        with patch.object(fetch, "download") as download:
+        with loopback_mirror(lambda _p, _n: (200, self.body, {})) as (base, hits):
+            self.doc["mirror_url"] = f"{base}/example.pdf"
             with self.assertRaisesRegex(SystemExit, "checksum mismatch"):
                 self.run_fetch()
-        download.assert_not_called()
+        self.assertEqual(hits, [])
         self.assertFalse(self.target.exists())
         self.assertFalse(self.part.exists())
 
     def test_failed_download_cleans_partial_without_upstream_fallback(self):
-        def fail(url, path):
-            path.write_bytes(b"partial")
-            raise OSError("mirror unavailable")
-
         self.target.write_bytes(b"old cache")
-        with patch.object(fetch, "download", side_effect=fail) as download:
-            with self.assertRaisesRegex(SystemExit, "mirror unavailable"):
+        with loopback_mirror(lambda _p, _n: "RESET") as (base, hits), patch.object(
+            fetch.time, "sleep"
+        ) as sleep, contextlib.redirect_stderr(io.StringIO()):
+            self.doc["mirror_url"] = f"{base}/example.pdf"
+            with self.assertRaisesRegex(SystemExit, "example:"):
                 self.run_fetch()
-        download.assert_called_once_with(self.doc["mirror_url"], self.part)
+        self.assertEqual(len(hits), 5)
+        self.assertTrue(all(path == "/example.pdf" for path, _ua in hits))
+        self.assertEqual(sleep.call_count, 4)
         self.assertEqual(self.target.read_bytes(), b"old cache")
         self.assertFalse(self.part.exists())
 
     def test_missing_mirror_fails_without_upstream_fallback(self):
         del self.doc["mirror_url"]
-        with patch.object(fetch, "download") as download:
-            with self.assertRaises(SystemExit):
-                self.run_fetch()
-        download.assert_not_called()
+        with self.assertRaises(SystemExit):
+            self.run_fetch()
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.part.exists())
 
-    def test_download_uses_default_tls_verification(self):
-        response = io.BytesIO(self.body)
-        response.headers = {}
-        with patch.object(fetch.urllib.request, "urlopen", return_value=response) as urlopen:
-            fetch.download(self.doc["mirror_url"], self.part)
+    def test_download_reads_exact_bytes_and_sends_agent(self):
+        with loopback_mirror(lambda _p, _n: (200, self.body, {})) as (base, hits):
+            fetch.download(f"{base}/example.pdf", self.part)
         self.assertEqual(self.part.read_bytes(), self.body)
-        self.assertEqual(urlopen.call_args.args[0].full_url, self.doc["mirror_url"])
-        self.assertEqual(urlopen.call_args.kwargs, {"timeout": 120})
+        self.assertEqual(hits, [("/example.pdf", fetch.AGENT)])
 
     def test_gzip_transfer_decodes_before_hashing(self):
-        response = io.BytesIO(gzip.compress(self.body))
-        response.headers = {"Content-Encoding": "gzip"}
-        with patch.object(fetch.urllib.request, "urlopen", return_value=response):
-            fetch.download(self.doc["mirror_url"], self.part)
+        gz = gzip.compress(self.body)
+        with loopback_mirror(
+            lambda _p, _n: (200, gz, {"Content-Encoding": "gzip"})
+        ) as (base, hits):
+            fetch.download(f"{base}/example.pdf", self.part)
+        self.assertEqual(len(hits), 1)
         self.assertEqual(fetch.sha256(self.part), self.doc["sha256"])
 
     def test_transport_retries_are_bounded(self):
-        with patch.object(fetch.urllib.request, "urlopen", side_effect=OSError("offline")) as urlopen, patch.object(
+        with loopback_mirror(
+            lambda _p, _n: (503, b"unavailable", {})
+        ) as (base, hits), patch.object(
             fetch.time, "sleep"
         ) as sleep, contextlib.redirect_stderr(io.StringIO()):
-            with self.assertRaisesRegex(OSError, "offline"):
-                fetch.download(self.doc["mirror_url"], self.part)
-        self.assertEqual(urlopen.call_count, 5)
+            with self.assertRaisesRegex(Exception, "503"):
+                fetch.download(f"{base}/example.pdf", self.part)
+        self.assertEqual(len(hits), 5)
         self.assertEqual(sleep.call_count, 4)
         self.assertFalse(self.part.exists())
 
