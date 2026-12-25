@@ -1,4 +1,6 @@
-import { expect, spyOn, test } from 'bun:test';
+import { expect, test } from 'bun:test';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import {
   currencies,
   formatPrice,
@@ -60,8 +62,24 @@ const claim = 'checkout_sessions/cs_fixture:claim';
 const noCustomer = { code: 'INVALID_STATE', details: [{ reason: 'no_customer' }] };
 
 test('Money errors select purchase-specific copy only for the documented operation and problem', async () => {
+  let reply: { status: number; body: Record<string, unknown> } = { status: 500, body: {} };
+  const recorded: Array<{ method: string; url: string; auth: string | undefined }> = [];
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      recorded.push({
+        method: req.method ?? 'GET',
+        url: req.url ?? '/',
+        auth: req.headers.authorization,
+      });
+      res.writeHead(reply.status, { 'Content-Type': 'application/problem+json' });
+      res.end(JSON.stringify({ ...reply.body, detail: 'private upstream diagnostic' }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const money = {
-    origin: 'https://money.example.invalid',
+    origin,
     parent: 'orgs/org_fixture/projects/prj_fixture/envs/env_fixture',
     pk: 'fixture',
   };
@@ -90,19 +108,22 @@ test('Money errors select purchase-specific copy only for the documented operati
     [claim, 404, { code: 'RESOURCE_NOT_FOUND' }, 404, 'not_found'],
     ['checkout_sessions', 409, { code: 'RESOURCE_ALREADY_EXISTS' }, 409, 'billing_unavailable'],
   ] as const;
-  for (const [path, status, body, expectedStatus, code] of cases) {
-    const upstream = spyOn(globalThis, 'fetch').mockImplementation(async () =>
-      Response.json(
-        { ...body, detail: 'private upstream diagnostic' },
-        { status, headers: { 'Content-Type': 'application/problem+json' } }
-      )
-    );
-    try {
+  try {
+    for (const [path, status, body, expectedStatus, code] of cases) {
+      reply = { status, body };
       const response = await moneyCall(money, path, 'fixture', {}).catch(failure);
       expect(response.status).toBe(expectedStatus);
       expect(await response.json()).toEqual({ code });
-    } finally {
-      upstream.mockRestore();
     }
+    expect(recorded).toHaveLength(cases.length);
+    for (const [idx, [path]] of cases.entries()) {
+      expect(recorded[idx]).toEqual({
+        method: 'POST',
+        url: `/v1/money/${money.parent}/${path}`,
+        auth: 'Bearer fixture',
+      });
+    }
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
