@@ -17,16 +17,20 @@ function httpsOrigin(value: string | undefined) {
   } catch { return []; }
 }
 
-export function contentSecurityPolicy(nonce: string) {
+// Exact Solid hydration bootstrap, not a hash of arbitrary rendered HTML.
+const hydration = "'sha256-VmEf2BGdqVUwcvyhTyarJo/bY7DNqS2+T2sz4IO/kbw='";
+
+export function contentSecurityPolicy(nonce: string | undefined) {
+  const script = nonce ? "'nonce-" + nonce + "'" : hydration;
   const auth = httpsOrigin(process.env.SYLPHX_AUTH_URL);
   const money = httpsOrigin(process.env.ANYMD_MONEY_TEST_URL);
   const signal = signalConfig();
   const connect = [...new Set(["'self'", 'https://api.sylphx.com', ...(signal ? [signal.baseUrl] : []), ...auth, ...money, googleTag, ...analytics, ...ads])];
   return [
     "default-src 'none'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
-    // Only the SSR nonce and known script origins can execute JavaScript.
+    // Only the SSR nonce or pinned bootstrap and known script origins can execute JavaScript.
     // WebAssembly is used by the first-party Studio, not by inline scripts.
-    "script-src 'self' 'nonce-" + nonce + "' 'wasm-unsafe-eval' " + googleTag,
+    "script-src 'self' " + script + " 'wasm-unsafe-eval' " + googleTag,
     "script-src-attr 'none'",
     // Solid/UI and Vite use inline styles (not scripts) for runtime presentation.
     "style-src 'self' 'unsafe-inline'", "font-src 'self'",

@@ -34,6 +34,7 @@ jobs:
           online: 'false'
           upload_sarif: 'false'
           pr_comment: off
+      # Diagnostic only: require publication to the default run-store cache.
       - name: Preserve rule-level findings
         if: always() && !cancelled() && hashFiles('plugin-scan-report.json') != ''
         uses: SylphxAI/.github/.github/actions/run-store@main # main
@@ -41,4 +42,3 @@ jobs:
           mode: put
           name: plugin-source-scan
           path: plugin-scan-report.json
-          retention-days: 1

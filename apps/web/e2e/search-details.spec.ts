@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { locales } from '../src/lib/locale-registry';
 
 const origin = 'https://anymd.sylphx.com';
 const comparison = '/vs/markdownify-mcp';
@@ -66,18 +67,56 @@ test.describe('crawler-visible pricing FAQs', () => {
     'Pro 買斷後還能更新嗎？要去哪裡查看發票或申請退款？',
   ];
 
-  for (const [path, canonical, titles] of [
-    ['/pricing', '/pricing', englishTitles],
-    ['/zh-TW/pricing', '/zh-TW/pricing', traditionalChineseTitles],
-    ['/zh-Hant/pricing', '/zh-TW/pricing', traditionalChineseTitles],
-  ] as const) {
+  const markers = {
+    en: [/same account/i, /offline/i, /refund/i],
+    es: [/misma cuenta/i, /sin conexión/i, /reembols/i],
+    fr: [/même compte/i, /hors ligne/i, /rembours/i],
+    de: [/demselben Konto/i, /offline/i, /erstatt/i],
+    it: [/stesso account/i, /offline/i, /rimbors/i],
+    'pt-BR': [/mesma conta/i, /offline/i, /reembols/i],
+    ja: [/同じアカウント/, /オフライン/, /返金/],
+    ko: [/결제한 계정/, /오프라인/, /환불/],
+    'zh-TW': [/同一個帳號/, /離線/, /退款/],
+    'zh-CN': [/同一账号/, /离线/, /退款/],
+  };
+
+  for (const locale of [...locales, 'zh-Hant'] as const) {
+    const lang = locale === 'zh-Hant' ? 'zh-TW' : locale;
+    const canonical = (lang === 'en' ? '' : '/' + lang) + '/pricing';
+    const path = locale === 'zh-Hant' ? '/zh-Hant/pricing' : canonical;
+    const [sameAccount, offline, refund] = markers[lang];
     test(path + ' serves six matching FAQ entries with no horizontal overflow', async ({ page }) => {
-      expect((await page.goto(path))?.status()).toBe(200);
+      expect((await page.goto(path + '?currency=JPY'))?.status()).toBe(200);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', origin + canonical);
+      const price = new Intl.NumberFormat(lang, { style: 'currency', currency: 'JPY' }).format(4639);
+      await expect(page.locator('.checkout-stack select')).toHaveValue('JPY');
+      await expect(page.locator('.checkout-price .price')).toHaveText(price);
+      await expect(page.locator('.pro-claim')).toContainText(price);
+      await expect(page.locator('.pro-plan .plan-features')).toContainText(offline);
+      if (lang !== 'en') {
+        const plans = page.locator('.pricing-page .columns');
+        await expect(plans).not.toContainText(/ONE-TIME PAYMENT|Tax included|No subscription|Billing currency|Sign in to buy Pro|Pro terms/i);
+        await expect(plans).not.toContainText(/Works offline|Free OSS|Install MCP \/ CLI|CORE TOOLKIT|SOURCE VERIFICATION/i);
+      }
+
       const faq = page.locator('.pricing-faq');
       await expect(faq).toBeVisible();
-      await expect(faq.locator('dt')).toHaveText(titles);
+      const questions = faq.locator('dt');
+      await expect(questions).toHaveCount(6);
+      if (lang === 'en') await expect(questions).toHaveText(englishTitles);
+      if (lang === 'zh-TW') await expect(questions).toHaveText(traditionalChineseTitles);
+      const titles = await questions.allTextContents();
+      if (lang !== 'en') expect(titles.filter(title => englishTitles.includes(title))).toEqual([]);
       const answers = faq.locator('dd');
       await expect(answers).toHaveCount(6);
+      await expect(answers.first()).toContainText(price);
+      await expect(answers.nth(1)).toContainText('anymd login');
+      await expect(answers.nth(1)).toContainText(sameAccount);
+      await expect(answers.nth(4)).toContainText(offline);
+      await expect(answers.last()).toContainText(refund);
+      await expect(answers.last()).toContainText(/\b100\b/);
+      await expect(answers.last()).toContainText(/\b14\b/);
       const links = answers.last().getByRole('link');
       await expect(links).toHaveCount(3);
       await expect(links.nth(0)).toHaveAttribute('href', '/billing');
@@ -86,9 +125,13 @@ test.describe('crawler-visible pricing FAQs', () => {
       await expect(links.nth(2)).toHaveAttribute('href', '/legal/pro-terms');
 
       const graph = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? '')['@graph'];
+      expect(graph[0]).toMatchObject({
+        '@type': 'SoftwareApplication', inLanguage: lang,
+        offers: [{ price: 0, priceCurrency: 'JPY' }, { price: 4639, priceCurrency: 'JPY' }],
+      });
       const answerTexts = await answers.allTextContents();
       expect(graph.filter((node: { '@type': string }) => node['@type'] === 'FAQPage')).toEqual([{
-        '@type': 'FAQPage', inLanguage: canonical.startsWith('/zh-TW') ? 'zh-TW' : 'en',
+        '@type': 'FAQPage', inLanguage: lang,
         '@id': origin + canonical + '#faq-title',
         mainEntity: titles.map((title, index) => ({
           '@type': 'Question', name: title, acceptedAnswer: { '@type': 'Answer', text: answerTexts[index] },

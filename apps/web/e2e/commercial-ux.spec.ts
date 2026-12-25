@@ -6,7 +6,50 @@ async function frenchRegion(page: import('@playwright/test').Page) {
   await page.route('**/cdn-cgi/trace', route => route.fulfill({body:'loc=FR\n'}));
 }
 
-test('enforces a per-response CSP without blocking the public purchase journey', async ({ page }) => {
+test('only anonymous landing HTML is shared across regions', async ({ request }) => {
+  test.skip(!!process.env.PLAYWRIGHT_BASE_URL, 'Exercises the origin directly');
+  const Host = 'anymd.sylphx.com';
+  const eu = await request.get('/', { headers: { Host, 'CF-IPCountry': 'DE', 'Accept-Language': 'de' } });
+  const us = await request.get('/', { headers: { Host, 'CF-IPCountry': 'US', 'Accept-Language': 'en' } });
+  for (const response of [eu, us]) {
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('public, max-age=0, s-maxage=60');
+    expect(response.headers()['set-cookie']).toBeUndefined();
+    expect(response.headers().vary.toLowerCase().split(/,\s*/).sort()).toEqual(['authorization', 'cookie', 'sec-gpc']);
+  }
+  const html = await eu.text();
+  expect(await us.text()).toBe(html);
+  expect(html).not.toMatch(/ nonce=|data-signal-gpc/);
+  const policy = eu.headers()['content-security-policy'];
+  expect(policy).not.toContain("'nonce-");
+  expect(us.headers()['content-security-policy']).toBe(policy);
+  const inline = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)]
+    .filter(([, attrs]) => !/src=|application\/ld\+json/.test(attrs));
+  expect(inline).toHaveLength(1);
+  const hash = createHash('sha256').update(inline[0][2]).digest('base64');
+  expect(policy.match(/script-src [^;]+/)?.[0]).toContain("'sha256-" + hash + "'");
+
+  const variants: Record<string, string>[] = [{ Cookie: 'probe=1' }, { Authorization: 'Bearer probe' }, { 'Sec-GPC': '1' }, {}];
+  const nonces = new Set<string>();
+  for (const headers of variants) {
+    const response = await request.get(Object.keys(headers).length ? '/' : '/?utm_source=test', { headers: { Host, ...headers } });
+    expect(response.headers()['cache-control']).toBe('private, no-store');
+    const nonce = /'nonce-([^']+)'/.exec(response.headers()['content-security-policy'])?.[1];
+    expect(nonce).toBeTruthy();
+    expect(await response.text()).toContain('nonce=' + JSON.stringify(nonce));
+    nonces.add(nonce!);
+    if (headers['Sec-GPC']) expect(await response.text()).toContain('data-signal-gpc=');
+  }
+  expect(nonces.size).toBe(variants.length);
+  for (const path of ['/obs.js', '/studio-worker.js', '/wasm/anymd_wasm.js']) {
+    const response = await request.get(path);
+    expect(response.headers()['content-type']).toContain('javascript');
+    expect(response.headers()['cache-control']).toBe('public, max-age=60');
+    expect(response.headers()['set-cookie']).toBeUndefined();
+  }
+});
+
+test('enforces a hash CSP without blocking the public purchase journey', async ({ page }) => {
   await frenchRegion(page);
   await page.addInitScript(() => {
     const blocked: string[] = [];
@@ -15,8 +58,8 @@ test('enforces a per-response CSP without blocking the public purchase journey',
   });
   const response = (await page.goto('/'))!;
   const policy = (await response.headerValue('content-security-policy'))!;
-  const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];
-  expect(nonce).toBeTruthy();
+  expect(policy).toContain("'sha256-");
+  expect(policy).not.toContain("'nonce-");
   expect(policy).toContain("default-src 'none'");
   expect(policy).toContain("frame-ancestors 'none'");
   expect(policy.match(/script-src [^;]+/)?.[0]).not.toMatch(/'unsafe-inline'|'unsafe-eval'/);
@@ -28,7 +71,7 @@ test('enforces a per-response CSP without blocking the public purchase journey',
   ]));
   expect(connect).not.toContain('https:');
   expect(connect).not.toContain('*');
-  expect(await page.locator('script[nonce]').first().evaluate((s: HTMLScriptElement) => s.nonce)).toBe(nonce);
+  await expect(page.locator('script[nonce]')).toHaveCount(0);
   await expect(page.getByRole('button', {name:'Reject optional'})).toBeEnabled();
   const desktop = page.viewportSize()!.width > 690;
   if (!desktop) await page.locator('summary[aria-label="Open navigation"]').click();
@@ -38,8 +81,7 @@ test('enforces a per-response CSP without blocking the public purchase journey',
   await expect(page.getByRole('heading', {name:'Sign in to Anymd', exact:true})).toBeVisible();
   expect(await page.evaluate(() => Reflect.get(window, '__blocked'))).toEqual([]);
   const fresh = (await page.request.get('/pricing')).headers()['content-security-policy'];
-  expect(fresh).toContain("script-src ");
-  expect(fresh).not.toContain("'nonce-" + nonce + "'");
+  expect(fresh).toMatch(/script-src [^;]*'nonce-[^']+'/);
 });
 
 test('Pricing puts the Pro price and action above the compact cookie dock', async ({ page }) => {

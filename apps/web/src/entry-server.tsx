@@ -1,3 +1,4 @@
+import { anonymousHome } from './lib/anonymous-home';
 import { randomBytes } from 'node:crypto';
 import { contentSecurityPolicy } from './lib/content-security-policy';
 import { resolveEffectiveConsent } from '@sylphx/sdk/signal';
@@ -31,8 +32,12 @@ export default createHandler(() => <StartServer document={({ assets, children, s
     </head>
     <body><div id="app">{children}</div>{scripts}</body>
   </html>;
-}} />, (event) => {
-  const nonce = randomBytes(16).toString('base64');
+}} />, async (event) => {
+  const share = anonymousHome(event.request);
+  // Resolve the lazy route before SSR: a cold Suspense boundary would emit
+  // a second inline script not covered by the static hydration CSP.
+  if (share) await event.routes.find(route => route.path === '/')?.component.preload();
+  const nonce = share ? undefined : randomBytes(16).toString('base64');
   // The Vite development client needs a WebSocket and injected styles. Test
   // and serve the actual enforced policy from the production build.
   if (import.meta.env.PROD) event.response.headers.set('Content-Security-Policy', contentSecurityPolicy(nonce));
