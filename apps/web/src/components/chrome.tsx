@@ -58,7 +58,7 @@ export function Footer() {
   return (
     <footer class="site-footer"><div class="wrap footer-row">
       <div><CampaignLink class="brand" href="/"><span><Braces size={18} /></span>anymd<span class="brand-dot">.</span></CampaignLink><p>{zh() ? '讀取文件，輸出 Markdown' : 'Documents in. Markdown out.'}</p></div>
-      <div class="footer-links"><CampaignLink href="/docs">{strings[locale()].docs}</CampaignLink><CampaignLink href="/vs">{zh() ? '工具比較' : 'Comparisons'}</CampaignLink><CampaignLink href="/privacy">{zh() ? '隱私權' : 'Privacy'}</CampaignLink><button class="footer-cookie" type="button" onClick={event => cookies.open(event.currentTarget)}>{strings[locale()].cookies}</button><CampaignLink href="/legal/pro-terms">{zh() ? 'Pro 條款' : 'Pro terms'}</CampaignLink><a href="https://github.com/SylphxAI/anymd">GitHub <ArrowUpRight size={13} /></a><a href="https://pypi.org/project/anymd/">PyPI <ArrowUpRight size={13} /></a></div>
+      <div class="footer-links"><CampaignLink href="/docs">{strings[locale()].docs}</CampaignLink><CampaignLink href="/vs">{zh() ? '工具比較' : 'Comparisons'}</CampaignLink><CampaignLink href="/privacy">{zh() ? '隱私權' : 'Privacy'}</CampaignLink><button class="footer-cookie" type="button" onClick={event => cookies.open(event.currentTarget)}>{strings[locale()].cookies}</button><CampaignLink href="/legal/pro-terms">{strings[locale()].proTerms}</CampaignLink><a href="https://github.com/SylphxAI/anymd">GitHub <ArrowUpRight size={13} /></a><a href="https://pypi.org/project/anymd/">PyPI <ArrowUpRight size={13} /></a></div>
     </div></footer>
   );
 }

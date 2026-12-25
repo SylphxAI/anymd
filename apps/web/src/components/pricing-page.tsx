@@ -31,7 +31,7 @@ export function Pricing(props: { title?: string }) {
   const locales = () => locale() === 'en' ? browserLocales() : [locale()];
   const questions = () => [{ question: t().costQuestion, answer: t().costAnswer(formatPrice(proAmount(currency()), currency(), locales())) }, ...t().questions];
   return <section class="wrap page-shell pricing-page"><PageMeta title={props.title ?? t().title} canonical="/pricing" description={t().description} />
-    <StructuredData locale={locale()} nodes={[softwareSchema(freeOffer(currency()), proOffer(currency(), path())), faqSchema(path(), questions())]} />
+    <StructuredData locale={locale()} nodes={[softwareSchema(freeOffer(currency(), t().free), proOffer(currency(), path())), faqSchema(path(), questions())]} />
     <header class="page-heading"><span class="eyebrow">{t().eyebrow}</span><h1>{t().heading}</h1><p>{t().intro}</p></header>
     {query.checkout === 'cancelled' && <p role="status" class="notice mb-5">{t().cancelled}</p>}
     {sessionId() && <p class="notice mb-5"><A class="inline-link" href={'/recover?session_id=' + encodeURIComponent(sessionId() ?? '')}>{t().recover}</A></p>}
@@ -40,15 +40,15 @@ export function Pricing(props: { title?: string }) {
         <div class="pro-plan-title"><span class="eyebrow">{t().proLabel}</span><h2>{t().pro}</h2></div>
         <div class="pro-buy">
           <p class="pro-claim">{t().claim}{locale() === 'zh-TW' ? '' : ' '}<span>{t().claimPrice(formatPrice(proAmount(currency()), currency(), locales()))}</span></p>
-          <PdfQuoteEvidence zh={locale() === 'zh-TW'} />
+          <PdfQuoteEvidence locale={locale()} />
           <Checkout currency={currency()} locales={locales()} locale={locale()} />
           <dl class="plan-diff">
             <div><dt>{t().free}</dt><dd>{t().diffFree}</dd></div>
             <div><dt>Pro</dt><dd>{t().diffPro}</dd></div>
           </dl>
-          <PdfQuoteEvidenceDetails zh={locale() === 'zh-TW'} />
+          <PdfQuoteEvidenceDetails locale={locale()} />
         </div>
-        <ProProof zh={locale() === 'zh-TW'} />
+        <ProProof locale={locale()} />
         <PlanFeatures points={t().proFeatures} />
       </article>
       <article class="panel stack"><span class="eyebrow">{t().freeLabel}</span><h2>{t().free}</h2><div class="price">{formatPrice(0, currency(), locales())}</div><p class="muted">{t().freeDetails}</p><PlanFeatures points={t().freeFeatures} /><CampaignLink class="button justify-self-start" href="/docs">{t().install}</CampaignLink></article>

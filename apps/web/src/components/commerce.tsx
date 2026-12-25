@@ -8,7 +8,7 @@ import { CopyButton } from './copy';
 import { SignOut, useSession } from './session';
 import { SylphxPasskeyEnroll } from '@sylphx/auth-solid';
 import { authRoute } from '@/lib/auth-route';
-import { currencies, consentText, type Currency, formatPrice, isCurrency, proAmount } from '@/lib/catalog';
+import { currencies, type Currency, formatPrice, isCurrency, proAmount } from '@/lib/catalog';
 import { checkoutSurface } from '@/lib/funnel';
 import type { EntrySurface } from '@/lib/entry-surface';
 import { pricingCopy } from '@/lib/marketing-copy';
@@ -46,6 +46,7 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
   const [hydrated, setHydrated] = createSignal(false);
   onMount(() => setHydrated(true));
   const copy = () => additionalCopy(props.locale);
+  const plan = () => pricingCopy[props.locale];
   const currencyLabel = () => strings[props.locale].currency;
   const [, setQuery] = useSearchParams();
   const entrySurface = () => checkoutSurface(route.pathname, route.search);
@@ -89,7 +90,7 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
     return state && state !== 'error' && state.user;
   };
   return <div class="stack checkout-stack" data-offer-variant={offerState().variant} data-offer-version={offerState().version ?? undefined}>
-    <div class="checkout-price">{!zh() && <div class="eyebrow">ONE-TIME PAYMENT</div>}<div class="price">{priceLabel(props.currency)}</div><p class="muted">{props.locale !== 'en' ? pricingCopy[props.locale].oneTime : 'Tax included. No subscription.'}</p></div>
+    <div class="checkout-price">{props.locale === 'en' && <div class="eyebrow">ONE-TIME PAYMENT</div>}<div class="price">{priceLabel(props.currency)}</div><p class="muted">{props.locale !== 'en' ? plan().oneTime : 'Tax included. No subscription.'}</p></div>
     <label><span class="mb-1 block text-sm font-semibold">{currencyLabel()}</span><select class="field" aria-label={currencyLabel()} disabled={!hydrated() || pending()} onChange={(event) => {
       const code = event.currentTarget.value;
       if (isCurrency(code)) setQuery({currency:code});
@@ -99,9 +100,7 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
       if (!event.isTrusted || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       analytics.trackBehavioral('pricing_buy_clicked', {entry_surface:entrySurface(), currency:props.currency, locale:props.locale});
     }}>{strings[props.locale].buy} <ArrowRight size={16} aria-hidden="true" /></CampaignLink>}>
-      <label class="terms-control"><input type="checkbox" checked={consent()} onChange={(event) => setConsent(event.currentTarget.checked)} /><span>{zh()
-        ? '我要求在付款後立即取得授權。我了解，授權一旦交付，我將喪失取消這筆交易及據此要求退款的權利。這適用於依法享有 14 天取消權的情況，不影響我的其他法定權利。'
-        : consentText + ' This applies to the 14-day right to cancel where available. Your other statutory rights are unaffected.'}</span></label>
+      <label class="terms-control"><input type="checkbox" checked={consent()} onChange={(event) => setConsent(event.currentTarget.checked)} /><span>{plan().consent}</span></label>
       <button class="button button-primary" disabled={pending() || !consent()} type="button" onClick={async () => {
         if (pending() || !consent() || !user()) return;
         setPending(true); setNotice('');
@@ -127,7 +126,7 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
       }}>{pending() ? copy()?.opening ?? (zh() ? '正在開啟結帳…' : 'Opening checkout…') : copy()?.checkout ?? (zh() ? '前往安全結帳' : 'Continue to secure checkout')} <ArrowRight size={16} aria-hidden="true" /></button>
     </Show>
     {notice() && <p role="alert" class="notice">{notice()}</p>}
-    <p class="muted text-sm">{zh() ? '詳閱 ' : 'See the '}<A class="inline-link" href="/legal/pro-terms">{zh() ? 'Pro 條款' : 'Pro terms'}</A>{zh() ? '以了解授權、交付與取消說明。' : ' for licence, delivery and cancellation details.'}</p>
+    <p class="muted text-sm">{plan().termsBefore}<A class="inline-link" href="/legal/pro-terms">{strings[props.locale].proTerms}</A>{plan().termsAfter}</p>
   </div>;
 }
 

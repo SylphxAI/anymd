@@ -11,7 +11,7 @@ function offer(name: string, price: number, path: string, currency: Currency) {
   return { '@type': 'Offer', name, price, priceCurrency: currency, url: canonicalOrigin + path };
 }
 
-export const freeOffer = (currency: Currency = defaultCurrency) => offer('Free OSS', 0, '/docs', currency);
+export const freeOffer = (currency: Currency = defaultCurrency, name = 'Free OSS') => offer(name, 0, '/docs', currency);
 export const proOffer = (currency: Currency = defaultCurrency, path = '/pricing') => offer('Anymd Pro', proAmount(currency),
   currency === defaultCurrency ? path : path + '?currency=' + currency, currency);
 
