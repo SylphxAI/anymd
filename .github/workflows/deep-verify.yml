@@ -1,0 +1,43 @@
+name: Deep verify
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '57 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: deep-verify-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  deep:
+    uses: SylphxAI/.github/.github/workflows/async-deep-verify.yml@main
+    with:
+      base-ref: main
+      cold-probe-cmd: >-
+        python3 -I -c "import json, urllib.request;
+        ua={'User-Agent':'sylphx-deep-verify/1'};
+        h=urllib.request.urlopen(urllib.request.Request('https://anymd.sylphx.com/api/health',headers=ua),timeout=15);
+        assert h.status==200 and json.loads(h.read()).get('status')=='ok';
+        p=urllib.request.urlopen(urllib.request.Request('https://anymd.sylphx.com/',headers=ua),timeout=15);
+        assert p.status==200 and len(p.read())>=200"
+
+  exam-room:
+    if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: SylphxAI/.github/.github/actions/exam-room-guard@main
+        with:
+          base: ${{ github.event.before }}
+          head: ${{ github.sha }}
+          fail-on-tamper: 'true'
