@@ -30,13 +30,16 @@ pub fn run(arguments: &[String]) -> i32 {
 
 fn parse_buy_currency(arguments: &[String]) -> Result<(Option<&'static str>, Vec<String>), ()> {
     let mut currency: Option<&'static str> = None;
-    let mut forwarded = Vec::with_capacity(arguments.len());
+    let mut forwarded = Vec::with_capacity(arguments.len() + 1);
+    forwarded.push("buy".into());
     let mut index = 0;
     while index < arguments.len() {
         let arg = arguments[index].as_str();
         if let Some(code) = arg.strip_prefix("--currency=") {
             let (canonical, _) = format_currency_price(code).ok_or(())?;
-            currency = Some(canonical);
+            if currency.replace(canonical).is_some() {
+                return Err(());
+            }
             index += 1;
             continue;
         }
@@ -58,7 +61,9 @@ fn parse_buy_currency(arguments: &[String]) -> Result<(Option<&'static str>, Vec
                     return Err(());
                 };
                 let (canonical, _) = format_currency_price(next).ok_or(())?;
-                currency = Some(canonical);
+                if currency.replace(canonical).is_some() {
+                    return Err(());
+                }
                 index += 2;
             }
             // anymd sells one licence; seat packs and quantities do not apply.
@@ -74,67 +79,54 @@ pub(super) fn run_with(
     checkout: Option<&MoneyCheckout>,
     arguments: &[String],
 ) -> i32 {
-    let mut forwarded_args: Option<Vec<String>> = None;
-    let mut selected_currency: Option<&'static str> = None;
-    let ok = match arguments.first().map(String::as_str) {
-        Some("status") => arguments.len() == 1,
-        Some("activate") => arguments.len() == 2,
-        Some("buy") => match parse_buy_currency(&arguments[1..]) {
-            Ok((currency, clean)) => {
-                selected_currency = currency;
-                let mut full = Vec::with_capacity(clean.len() + 1);
-                full.push("buy".into());
-                full.extend(clean);
-                forwarded_args = Some(full);
-                true
-            }
-            Err(()) => false,
-        },
-        _ => false,
+    let parsed = match arguments.first().map(String::as_str) {
+        Some("status") if arguments.len() == 1 => return licence::run_cli(policy, arguments),
+        Some("activate") if arguments.len() == 2 => return licence::run_cli(policy, arguments),
+        Some("buy") => parse_buy_currency(&arguments[1..]),
+        _ => Err(()),
     };
-    if !ok {
+    let Ok((mut selected_currency, mut forwarded)) = parsed else {
         eprintln!(
             "usage: anymd pro status | anymd pro activate <token> | anymd pro buy [--currency <code>] [--email <address>] [--accept-terms] [--no-browser] [--json]"
         );
         return 2;
-    }
-    let dispatch_args = forwarded_args.as_deref().unwrap_or(arguments);
-    match checkout {
-        Some(checkout) => {
-            let is_json = dispatch_args.iter().any(|a| a == "--json");
-            if !is_json {
-                use std::io::{IsTerminal, Write};
-                let interactive = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
-                let mut chosen = selected_currency.unwrap_or(DEFAULT_CURRENCY);
-                eprintln!("{}", pre_checkout_disclosure(chosen));
-                if interactive
-                    && selected_currency.is_none()
-                    && !dispatch_args.iter().any(|a| a == "--accept-terms")
-                {
-                    eprint!("Currency [{DEFAULT_CURRENCY}]: ");
-                    let _ = std::io::stderr().flush();
-                    let mut input = String::new();
-                    if std::io::stdin().read_line(&mut input).is_ok() {
-                        let trimmed = input.trim();
-                        if !trimmed.is_empty() {
-                            match format_currency_price(trimmed) {
-                                Some((canonical, formatted)) => {
-                                    chosen = canonical;
-                                    eprintln!(
-                                        "Selected price: {formatted} ({chosen}) one-time (tax included)."
-                                    );
-                                }
-                                None => {
-                                    eprintln!("anymd pro buy: unsupported currency `{trimmed}`");
-                                    return 2;
-                                }
-                            }
-                        }
-                    }
-                }
+    };
+    let Some(checkout) = checkout else {
+        return licence::run_cli(policy, &forwarded);
+    };
+    let is_json = forwarded.iter().any(|a| a == "--json");
+    if !is_json {
+        use std::io::{IsTerminal, Write};
+        let interactive = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+        eprintln!(
+            "{}",
+            pre_checkout_disclosure(selected_currency.unwrap_or(DEFAULT_CURRENCY))
+        );
+        if interactive
+            && selected_currency.is_none()
+            && !forwarded.iter().any(|a| a == "--accept-terms")
+        {
+            eprint!("Currency [{DEFAULT_CURRENCY}]: ");
+            let _ = std::io::stderr().flush();
+            let mut input = String::new();
+            if !matches!(std::io::stdin().read_line(&mut input), Ok(n) if n > 0) {
+                eprintln!("anymd pro buy: could not read currency");
+                return 2;
             }
-            licence::run_money_cli(policy, checkout, dispatch_args)
+            let trimmed = input.trim();
+            if !trimmed.is_empty() {
+                let Some((canonical, formatted)) = format_currency_price(trimmed) else {
+                    eprintln!("anymd pro buy: unsupported currency `{trimmed}`");
+                    return 2;
+                };
+                selected_currency = Some(canonical);
+                eprintln!("Selected price: {formatted} ({canonical}) one-time (tax included).");
+            }
         }
-        None => licence::run_cli(policy, dispatch_args),
     }
+    // Keep an implicit default absent so existing pending requests still match.
+    if let Some(code) = selected_currency {
+        forwarded.extend(["--currency".into(), code.into()]);
+    }
+    licence::run_money_cli(policy, checkout, &forwarded)
 }
