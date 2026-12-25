@@ -32,6 +32,12 @@ fn main() -> anyhow::Result<()> {
         cli::Mode::Setup(arguments) => std::process::exit(setup::run(&arguments)),
         cli::Mode::Pro(arguments) => std::process::exit(pro::run(&arguments)),
         cli::Mode::Cli(arguments) => {
+            if arguments.first().is_some_and(|arg| arg == "lookup") {
+                let policy = SourceAccessPolicy::from_process().map_err(|_| {
+                    anyhow::anyhow!("Invalid filesystem policy; check --allow-dir.")
+                })?;
+                std::process::exit(cli::run(arguments, &policy));
+            }
             let policy = SourceAccessPolicy::from_process().map_err(anyhow::Error::msg)?;
             anymd_formats::cache::prune_images_daily();
             let informational = arguments

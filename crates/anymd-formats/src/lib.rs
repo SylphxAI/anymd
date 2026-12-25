@@ -19,6 +19,7 @@ pub mod html;
 pub mod image;
 pub mod images;
 pub mod limits;
+mod lookup;
 mod markdown_table;
 mod ooxml;
 pub mod pptx;
@@ -35,6 +36,7 @@ pub mod xlsx;
 pub use detect::{detect, Format};
 use dispatch::UnrestrictedSourceAccess;
 pub use dispatch::{convert, convert_with_source_access};
+pub use lookup::lookup;
 pub(crate) use markdown_table::bounded_markdown_table;
 pub use markdown_table::{markdown_table, table_cell};
 pub use types::{

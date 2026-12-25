@@ -160,7 +160,7 @@ fn tools_list_exposes_typed_object_schemas_not_empty_value() {
             .and_then(|v| v.as_object())
             .expect("properties object");
         let required: &[&str] = match tool.name.as_ref() {
-            "read" => &["source", "pages", "max_tokens", "cursor", "node"],
+            "read" => &["source", "pages", "max_tokens", "cursor", "node", "lookup"],
             "outline" => &["source", "format"],
             "search" => &["query", "sources", "mode"],
             "inspect" => &["operation", "sources"],
@@ -224,11 +224,43 @@ fn tools_list_required_matches_argument_omission_for_every_tool() {
 
 fn tool_arguments_decode(name: &str, value: Value) -> bool {
     match name {
-        "read" => serde_json::from_value::<crate::schema::ReadArgs>(value).is_ok(),
+        "read" => serde_json::from_value::<crate::schema::ReadToolArgs>(value).is_ok(),
         "search" => serde_json::from_value::<crate::schema::SearchArgs>(value).is_ok(),
         "outline" => serde_json::from_value::<crate::schema::OutlineArgs>(value).is_ok(),
         "inspect" => serde_json::from_value::<crate::schema::InspectArgs>(value).is_ok(),
         other => panic!("unknown tool {other}"),
+    }
+}
+
+#[test]
+fn read_lookup_cannot_fall_back_to_conversion_or_mix_with_other_options() {
+    use serde_json::json;
+    let lookup = json!({"key_field":"id", "key":"007", "value_field":"name"});
+    let args = json!({"source":"rows.csv", "lookup":lookup});
+    assert!(tool_arguments_decode("read", args.clone()));
+    for (name, value) in [
+        ("timeline", json!({"end_ms":100})),
+        ("node", Value::Null),
+        ("pages", json!("1")),
+        ("download_whisper_model", json!(true)),
+        ("transcript", json!(false)),
+        ("unknown", Value::Null),
+    ] {
+        let mut mixed = args.clone();
+        mixed[name] = value;
+        assert!(!tool_arguments_decode("read", mixed), "{name}");
+    }
+    for malformed in [
+        Value::Null,
+        json!(["id", "007", "name"]),
+        json!({"key_field":"id", "value_field":"name"}),
+        json!({"key_field":"id", "key":7, "value_field":"name"}),
+        json!({"key_field":"id", "key":"007", "value_field":"name", "extra":""}),
+    ] {
+        assert!(!tool_arguments_decode(
+            "read",
+            json!({"source":"rows.csv", "lookup":malformed})
+        ));
     }
 }
 

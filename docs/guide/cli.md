@@ -13,6 +13,7 @@ anymd https://example.com/article            # a web page (main content only)
 cat scan.png | anymd - --ocr                 # stdin, with OCR
 anymd paper.pdf --pages 1-3 --max-tokens 4000
 anymd search "indemnification" contracts/ --glob '*.pdf'
+anymd lookup receipts.csv id 007 total       # all matching totals, with record numbers
 anymd doctor                                 # lists the optional tools anymd found
 ```
 
@@ -38,6 +39,7 @@ node ids and title paths. With no `--node`, conversion and paging stay unchanged
 |---|---|
 | `anymd <file\|url\|dir>... [options]` | Convert to Markdown on stdout |
 | `anymd - [options]` | Convert stdin (the format is detected from the bytes) |
+| `anymd lookup FILE KEY_FIELD EXACT_KEY VALUE_FIELD` | [Look up records](./formats#look-up-records) in local CSV, TSV or XLSX. Use `--` before a key that starts with a dash. |
 | `anymd outline <file\|url> [--format tree\|json]` | Show the document tree (tree by default; `--json` also selects JSON) |
 | `anymd search <query> [path\|url...]` | Search files and directories (default: `.`) |
 | `anymd cite-check <pdf> <quote>... [-p <page>]` | Verify PDF quote and page citations, or pass `read`/`search` output directly ([anymd Pro](/pricing), $29 once) |

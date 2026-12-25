@@ -69,6 +69,7 @@ Any file, URL, or directory → Markdown.
 | Argument | Type | Default | Description |
 |---|---|---|---|
 | `source` | string | required | File path, `http(s)` URL, or directory. A directory returns the list of readable files. |
+| `lookup` | object | – | [Look up records](./formats#look-up-records) by exact key in a local CSV, TSV or XLSX. Set `key_field`, `key` and `value_field` as strings. Use only with `source` and optional `max_tokens`. |
 | `node` | string | – | Read the section id from `outline`; includes child sections. Unknown ids return an error. |
 | `pages` | string | all | Pages (PDF), slides, sheets, or chapters, e.g. `"1-5,8"` |
 | `max_tokens` | number ≥ 500 | `20000` | Token budget. Longer documents stop at a page/slide/chapter boundary and end with a cursor. |

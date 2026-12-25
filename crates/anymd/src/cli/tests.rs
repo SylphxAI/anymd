@@ -109,3 +109,73 @@ fn converts_a_file_to_stdout_text() {
     assert!(!failed);
     assert!(text.starts_with("|a|b|"), "{text}");
 }
+
+#[tokio::test]
+async fn lookup_flag_key_returns_identical_json_on_cli_and_read_without_pro_checks() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("data.CSV");
+    std::fs::write(&path, "id,name\n--help,Apricot\nother,Carrot\n").unwrap();
+    let policy = SourceAccessPolicy::restricted_for_test(temp.path().into(), temp.path()).unwrap();
+    let parsed = super::args::parse_lookup(&args(&[
+        "--allow-dir",
+        temp.path().to_str().unwrap(),
+        "data.CSV",
+        "id",
+        "--max-tokens=500",
+        "--",
+        "--help",
+        "name",
+    ]))
+    .unwrap();
+    let cli = super::discovery::lookup(&parsed, &policy).unwrap();
+    assert!(!cli.failed && cli.evidence.is_none());
+    assert!(cli.text.contains("Apricot"));
+    assert!(!cli.text.contains("Carrot"));
+    serde_json::from_str::<serde_json::Value>(&cli.text).unwrap();
+
+    let server = crate::PdfReaderMcp::with_source_access(policy)
+        .with_pro_check(|| panic!("lookup must not check entitlement"));
+    let read = serde_json::from_value(serde_json::json!({
+        "source":"data.CSV", "max_tokens":500,
+        "lookup":{"key_field":"id", "key":"--help", "value_field":"name"}
+    }))
+    .unwrap();
+    let result = server
+        .read_tool(rmcp::handler::server::wrapper::Parameters(read))
+        .await
+        .unwrap();
+    assert_ne!(result.is_error, Some(true));
+    assert_eq!(crate::lean::result_text(&result), cli.text);
+}
+
+#[test]
+fn lookup_rejects_conversion_flags_and_wrong_arity() {
+    use super::args::parse_lookup;
+    for flag in [
+        "--json",
+        "--images=none",
+        "--no-ocr",
+        "--download-asr-model",
+        "--output=result",
+        "--allow-dir-extra",
+        "--cursor=1",
+        "--mode=literal",
+    ] {
+        assert!(
+            parse_lookup(&args(&["file.tsv", "id", "x", "name", flag])).is_err(),
+            "{flag}"
+        );
+    }
+    let parsed = parse_lookup(&args(&[
+        "--allow-dir=.",
+        "--max-tokens",
+        "500",
+        "file.tsv",
+        "id",
+        "x",
+    ]))
+    .unwrap();
+    assert_eq!(parsed.max_tokens, Some(500));
+    assert_eq!(parsed.inputs, ["file.tsv", "id", "x"]);
+    assert!(super::discovery::lookup(&parsed, &SourceAccessPolicy::unrestricted()).is_err());
+}

@@ -64,7 +64,7 @@ One section per slide in deck order: titles, bullets, tables, chart data, speake
 
 ## Spreadsheets
 
-`.xlsx`, `.xls`, `.ods`, CSV, and TSV. One Markdown table per sheet, dates as ISO strings, capped at 2,000 rows per sheet. `pages` selects sheets.
+`.xlsx`, `.xls`, `.ods`, CSV, and TSV. One Markdown table per sheet, dates as ISO strings, capped at a header and 2,000 data rows per sheet. `pages` selects sheets.
 
 Spreadsheet formulas use the results saved by the spreadsheet application;
 anymd does not calculate formulas. A formula without a saved result appears
@@ -72,6 +72,31 @@ as an empty cell. Recalculate and save the workbook in your spreadsheet
 application before converting it if results are missing.
 
 CSV and TSV accept UTF-8 (with or without a BOM) and UTF-16LE or UTF-16BE with a BOM, with no encoding option needed. The CLI, MCP server, and browser playground decode them locally before parsing quoted cells. Malformed BOM-marked UTF-16 returns an error asking you to re-export the file, rather than replacing damaged text. Blank rows and empty edge columns are omitted; rows beyond the cap are counted below the table.
+
+### Look up records
+
+To find a receipt anywhere in a local export, ask for a column by name. No row number, account or network is needed.
+
+```bash
+anymd lookup receipts.csv id 007 total
+```
+
+Or call the MCP `read` tool once:
+
+```json
+{"source":"receipts.csv","lookup":{"key_field":"id","key":"007","value_field":"total"}}
+```
+
+Both return the same JSON text. For example, two receipts with the same ID might give:
+
+```json
+{"complete":true,"matches":[{"record":2,"value":"18.50"},{"record":3027,"value":"9"}]}
+```
+
+- **CSV and TSV**: the first record names the columns. Data records count from 1. A quoted field can span lines; blank lines between records don't count. Use comma or tab separators respectively, double quotes for quoted fields and the same number of fields per record (up to 16,384).
+- **XLSX**: each worksheet's first nonempty row names its columns. Lookup checks all worksheets with the key column, including hidden ones. Results cite the original value cells, for example `{"sheet":"March","cell":"D3028","value":"9"}`. Numbers use plain decimal text without currency or padding, dates use ISO text and booleans use `TRUE` or `FALSE`. Only saved values count. A missing value is `""`.
+- Names and keys match exactly, including case, spaces and leading zeros in text. Results keep duplicates in source order. Only `{"complete":true,"matches":[]}` means the key was not found.
+- The file must fit in 256 MiB and the [conversion limits](./security) still apply. The complete JSON must fit in 4,096 UTF-8 bytes and the token budget. Missing or ambiguous columns, read failures and overflows return an error, never a partial list or cursor.
 
 ## EPUB
 

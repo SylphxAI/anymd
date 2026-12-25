@@ -1,5 +1,5 @@
 use crate::lean::{result_text, search_with_evidence};
-use crate::schema::SearchArgs;
+use crate::schema::{Lookup, SearchArgs};
 use crate::source_access::SourceAccessPolicy;
 
 use super::args::Parsed;
@@ -57,4 +57,26 @@ pub(super) fn search(parsed: &Parsed, policy: &SourceAccessPolicy) -> Result<Com
             Err(2)
         }
     }
+}
+
+pub(super) fn lookup(parsed: &Parsed, policy: &SourceAccessPolicy) -> Result<CommandOutput, i32> {
+    let [source, key_field, key, value_field] = parsed.inputs.as_slice() else {
+        eprintln!("anymd: lookup needs FILE KEY_FIELD EXACT_KEY VALUE_FIELD");
+        return Err(2);
+    };
+    let lookup = Lookup {
+        key_field: key_field.clone(),
+        key: key.clone(),
+        value_field: value_field.clone(),
+    };
+    let text =
+        crate::lookup::run(source, &lookup, parsed.max_tokens, policy).map_err(|message| {
+            eprintln!("anymd: {message}");
+            1
+        })?;
+    Ok(CommandOutput {
+        text,
+        failed: false,
+        evidence: None,
+    })
 }

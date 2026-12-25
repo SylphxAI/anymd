@@ -9,10 +9,28 @@ use crate::limits::Limits;
 use crate::ooxml::{self, Package};
 use crate::{ConvertError, Converted, Section};
 
-pub(super) fn convert_with_limits(
+pub(super) fn convert_with_limits(bytes: &[u8], limits: Limits) -> Result<Converted, ConvertError> {
+    with_input(bytes, limits, |input, limits, title, metadata| {
+        Ok(Converted {
+            outline: Vec::new(),
+            format: "xlsx".into(),
+            title,
+            sections: sheets(input, limits)?,
+            metadata,
+        })
+    })
+}
+
+pub(super) fn with_input<T>(
     bytes: &[u8],
     mut limits: Limits,
-) -> Result<Converted, ConvertError> {
+    read: impl FnOnce(
+        AccountedInput<'_>,
+        &Rc<RefCell<Limits>>,
+        Option<String>,
+        Vec<(String, String)>,
+    ) -> Result<T, ConvertError>,
+) -> Result<T, ConvertError> {
     let mut entries = Vec::new();
     let (title, metadata) = if zip::ZipArchive::new(Cursor::new(bytes)).is_ok() {
         ooxml::guard_zip(bytes)?;
@@ -29,19 +47,13 @@ pub(super) fn convert_with_limits(
     let limits = Rc::new(RefCell::new(limits));
     let input = AccountedInput::new(bytes, entries, Rc::clone(&limits));
     // calamine is third-party parsing of hostile input: contain any panic.
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sheets(input, &limits)));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        read(input, &limits, title, metadata)
+    }));
     // Optional parser reads and format probing may swallow I/O errors. A limit
     // remains sticky across every cloned input and wins over parser diagnostics.
     limits.borrow().check()?;
-    let sections =
-        result.map_err(|_| ooxml::invalid("spreadsheet parser failed on malformed input"))??;
-    Ok(Converted {
-        outline: Vec::new(),
-        format: "xlsx".into(),
-        title,
-        sections,
-        metadata,
-    })
+    result.map_err(|_| ooxml::invalid("spreadsheet parser failed on malformed input"))?
 }
 
 fn sheets(

@@ -7,13 +7,13 @@
     "url": "https://github.com/SylphxAI/anymd",
     "source": "github"
   },
-  "version": "8.5.20",
+  "version": "8.6.0",
   "websiteUrl": "https://anymd.sylphx.com",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@sylphx/anymd",
-      "version": "8.5.20",
+      "version": "8.6.0",
       "transport": {
         "type": "stdio"
       },

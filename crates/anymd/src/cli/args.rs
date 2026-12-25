@@ -20,6 +20,14 @@ pub(super) struct Parsed {
 }
 
 pub(super) fn parse(arguments: &[String]) -> Result<Parsed, String> {
+    parse_options(arguments, false)
+}
+
+pub(super) fn parse_lookup(arguments: &[String]) -> Result<Parsed, String> {
+    parse_options(arguments, true)
+}
+
+fn parse_options(arguments: &[String], lookup: bool) -> Result<Parsed, String> {
     let mut parsed = Parsed {
         node: None,
         format: None,
@@ -56,7 +64,25 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed, String> {
                 .or_else(|| iter.next().cloned())
                 .ok_or_else(|| format!("{name} needs a value"))
         };
+        // Reject unrelated options even when they request the default, and
+        // before any conversion option can trigger configuration or setup.
+        if lookup && flag.starts_with('-') && !matches!(flag, "-" | "--allow-dir" | "--max-tokens")
+        {
+            return Err(
+                "lookup only accepts --allow-dir and --max-tokens; use -- for literal arguments"
+                    .into(),
+            );
+        }
         match flag {
+            "--allow-dir" if lookup => {
+                // SourceAccessPolicy::from_process already incorporated these roots.
+                if value(flag)?.is_empty() {
+                    return Err("--allow-dir needs a directory".into());
+                }
+            }
+            "--max-tokens" if lookup && parsed.max_tokens.is_some() => {
+                return Err("lookup accepts --max-tokens only once".into());
+            }
             "-p" | "--pages" => parsed.pages = Some(value(flag)?),
             "-o" | "--output" => parsed.output = Some(value(flag)?),
             "--max-tokens" => {

@@ -2,7 +2,7 @@
 
 use super::{Cursor, DEFAULT_MAX_TOKENS, MAX_MAX_TOKENS, MIN_MAX_TOKENS};
 
-pub(in crate::lean) fn budget_from(max_tokens: Option<u32>) -> usize {
+pub(crate) fn budget_from(max_tokens: Option<u32>) -> usize {
     max_tokens
         .map(|value| value as usize)
         .unwrap_or(DEFAULT_MAX_TOKENS)
