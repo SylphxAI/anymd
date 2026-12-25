@@ -30,6 +30,7 @@ function studioAssets() {
 }
 
 export default defineConfig(({ command }) => {
+  const staticScript = { headers: { 'Cache-Control': 'public, max-age=60' } };
   const studio = command === 'build' ? studioAssets() : undefined;
   return {
     define: { __STUDIO_WORKER_URL__: JSON.stringify(studio ? studio.url : '/studio-worker.js') },
@@ -42,7 +43,15 @@ export default defineConfig(({ command }) => {
       nitro({
         preset: 'node-server',
         // Nitro serves static files before SolidStart's request middleware.
-        routeRules: { '/**': { headers: { 'Strict-Transport-Security': 'max-age=63072000; includeSubDomains' } } },
+        routeRules: {
+          '/**': { headers: { 'Strict-Transport-Security': 'max-age=63072000; includeSubDomains' } },
+          'GET /obs.js': staticScript,
+          'HEAD /obs.js': staticScript,
+          'GET /studio-worker.js': staticScript,
+          'HEAD /studio-worker.js': staticScript,
+          'GET /wasm/anymd_wasm.js': staticScript,
+          'HEAD /wasm/anymd_wasm.js': staticScript,
+        },
       }),
     ],
   };
