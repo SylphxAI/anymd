@@ -20,314 +20,87 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Gate 1: static-and-policy (zero untrusted PR code execution with elevated read scopes).
-  static-and-policy:
-    name: static-and-policy
+  gates:
     if: ${{ github.repository_id == '960549454' && github.repository_visibility == 'public' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
       checks: read
       pull-requests: read
-    outputs:
-      short-circuit: ${{ steps.tree.outputs.short-circuit || 'false' }}
-      base: ${{ steps.range.outputs.base || '' }}
-      code: ${{ steps.classify.outputs.code || 'true' }}
-      navigation: ${{ steps.classify.outputs.navigation || 'false' }}
-      mcp-image: ${{ steps.classify.outputs.mcp_image || 'false' }}
-    steps:
-      - id: main-state
-        if: github.event_name == 'merge_group'
-        uses: SylphxAI/.github/.github/actions/main-red-gate@main
-        with:
-          mode: enforce
+    uses: SylphxAI/.github/.github/workflows/standard-ci.yml@main
+    with:
+      conformance-mode: enforce
+      static-cmd: |
+        python3 scripts/check-public-runner-profiles.py .
+        python3 -B -m unittest discover -s formal/limits -p 'test_*.py'
+      formal-cmd: bash formal/limits/ci.sh
+      contracts-cmd: |
+        npm install --prefix "$RUNNER_TEMP/tools" bun@1.4.4
+        export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
+        if [[ "$GITHUB_ACTOR" == 'dependabot[bot]' ]]; then
+          bun install
+        else
+          bun install --frozen-lockfile
+        fi
+        bun run check
+        bun test test/docs-observability.test.ts test/web-commerce.test.ts test/vs-pages.test.ts test/web-cli-grant.test.ts
+        bun run check:copy
+        python3 -B -m unittest discover -s packages/pypi/tests -v
+        python3 -B -m unittest discover -s bench/navigation -p 'test_*.py' -v
+        python3 -B -m unittest discover -s bench -p 'test_*.py' -v
+        python3 -B -m unittest discover -s scripts -p 'test_*.py'
+        python3 -B scripts/test-ensure-trusted-publishers.py -v
+        bun run check:versions
+        bun run typecheck
+        python3 -m venv "$RUNNER_TEMP/asr-scoring"
+        "$RUNNER_TEMP/asr-scoring/bin/pip" install jiwer==4.0.0 opencc-python-reimplemented==0.1.7 cn2an==0.5.24 kanjize==1.6.1
+        "$RUNNER_TEMP/asr-scoring/bin/python" -B -m unittest discover -s bench-asr -p test_report.py
+      chaos-cmd: |
+        cargo test --locked -p anymd-formats --no-default-features --test office_samples -- --nocapture
+        cargo test --locked -p anymd-formats --no-default-features --test text_encoding public_
+        cargo test --locked -p anymd-formats --no-default-features --lib archive_validation::
+        for module in limits ooxml epub pptx docx html csv xlsx; do
+          cargo test --locked -p anymd-formats --no-default-features --lib "$module::tests"
+        done
+        cargo test --locked -p anymd-formats --no-default-features --lib --no-run --message-format=json > /tmp/conversion-tests.json
+        binary=$(python3 -c 'import json; print(next(x["executable"] for line in open("/tmp/conversion-tests.json") if (x := json.loads(line)).get("executable") and x.get("profile", {}).get("test")))')
+        /usr/bin/time -v "$binary" epub::tests::production_cumulative_output_limit --exact --ignored --nocapture
+        cargo check --locked -p anymd-formats --no-default-features
+      e2e-cmd: |
+        docker build --tag anymd-mcp .
+        timeout 30s python3 - <<'PYTEST'
+        import json
+        import subprocess
 
-      - id: tree
-        uses: SylphxAI/.github/.github/actions/tree-verified-check@main
-        with:
-          check-name: ci-ok
+        with subprocess.Popen(['docker', 'run', '--rm', '-i', 'anymd-mcp'],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+            def send(method, **fields):
+                server.stdin.write(json.dumps({'jsonrpc': '2.0', 'method': method, **fields}) + '\n')
+                server.stdin.flush()
 
-      - name: Checkout repository
-        if: steps.tree.outputs.short-circuit != 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - id: range
-        if: steps.tree.outputs.short-circuit != 'true'
-        uses: SylphxAI/.github/.github/actions/ci-range@main
-
-      - name: Classify changed files (--no-renames)
-        id: classify
-        if: steps.tree.outputs.short-circuit != 'true'
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE: ${{ steps.range.outputs.base || github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
-        run: |
-          python3 - <<'PY'
-          import os, subprocess
-          ev = os.environ["EVENT_NAME"]
-          base = os.environ["BASE"].strip()
-          code, nav, mcp = True, False, False
-          if ev == "pull_request" and base:
-              raw = subprocess.check_output(["git", "diff", "--name-only", "-z", "--no-renames", base, "HEAD", "--"])
-              files = [p.decode("utf-8", errors="surrogateescape") for p in raw.split(b"\0") if p]
-              skip_exact = {"LICENSE", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md"}
-              code = any(f not in skip_exact and not f.startswith(".github/ISSUE_TEMPLATE/") for f in files) if files else True
-              nav_paths = {"crates/anymd/src/outline.rs", "test/production/outline.contract.test.ts", "scripts/check-navigation-regression.py", ".github/workflows/navigation.yml"}
-              mcp_paths = {"Dockerfile", ".dockerignore", ".github/workflows/ci.yml"}
-              nav = any(f in nav_paths for f in files)
-              mcp = any(f in mcp_paths for f in files)
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              out.write(f"code={'true' if code else 'false'}\n")
-              out.write(f"navigation={'true' if nav else 'false'}\n")
-              out.write(f"mcp_image={'true' if mcp else 'false'}\n")
-          PY
-
-      - name: Validate GitHub Actions workflows
-        if: steps.tree.outputs.short-circuit != 'true'
-        uses: SylphxAI/.github/.github/actions/workflow-lint@main
-        with:
-          contract-mode: enforce
-
-      - name: Stack and architecture conformance
-        if: steps.tree.outputs.short-circuit != 'true'
-        uses: SylphxAI/.github/.github/actions/stack-conformance@main
-        with:
-          auth-surface: full
-          base: ${{ steps.range.outputs.base || github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
-
-      - name: Brand home matches its masters
-        if: steps.tree.outputs.short-circuit != 'true'
-        uses: SylphxAI/.github/.github/actions/brand@main
-
-      - name: Check added lines for plain language
-        if: steps.tree.outputs.short-circuit != 'true'
-        uses: SylphxAI/.github/.github/actions/plain-language@main
-
-      - name: Non-v7 ids on added lines (owner standards/identifiers.md)
-        if: steps.tree.outputs.short-circuit != 'true'
-        uses: SylphxAI/.github/.github/actions/identifiers@main
-
-      - name: Added lines send chat through Notify
-        if: steps.tree.outputs.short-circuit != 'true'
-        uses: SylphxAI/.github/.github/actions/chat-senders@main
-        with:
-          mode: fail
-
-      - name: Secret scan (ADR-6 security:secrets)
-        if: steps.tree.outputs.short-circuit != 'true'
-        uses: SylphxAI/.github/.github/actions/secret-scan@main
-
-  # Gate 2: formal-proofs.
-  formal-proofs:
-    name: formal-proofs
-    needs: [static-and-policy]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout repository
-        if: needs.static-and-policy.outputs.short-circuit != 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install pinned Lean toolchain
-        if: needs.static-and-policy.outputs.short-circuit != 'true'
-        working-directory: ${{ runner.temp }}
-        run: |
-          curl --retry 3 -fsSL https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o lean.tar.zst
-          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
-          tar --zstd -xf lean.tar.zst
-          echo "$PWD/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
-      - name: Prove conversion bounds and compare the native oracle with Rust
-        if: needs.static-and-policy.outputs.short-circuit != 'true'
-        run: formal/limits/verify.sh
-      - name: Compare PDF layout with authored Lean pages and kill reading-order mutants
-        if: needs.static-and-policy.outputs.short-circuit != 'true'
-        run: formal/layout/verify.sh
-
-      - name: Prove conversion budget transitions with Kani 0.68.0
-        if: needs.static-and-policy.outputs.short-circuit != 'true'
-        run: |
-          set -euo pipefail
-          cargo install --locked --version 0.68.0 kani-verifier
-          cargo kani setup
-          kani crates/anymd-formats/tests/kani_proofs.rs --harness conversion_budget_transition
-
-  # Gate 3: real-contracts (isolated PR Bun/Python/Money/ASR checks; contents: read only).
-  real-contracts:
-    name: real-contracts
-    needs: [static-and-policy]
-    if: needs.static-and-policy.outputs.short-circuit != 'true' && needs.static-and-policy.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: '1.4.4'
-
-      - name: Cache Bun packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - name: Install dependencies
-        env:
-          ACTOR: ${{ github.actor }}
-        run: |
-          if [[ "$ACTOR" == "dependabot[bot]" ]]; then
-            bun install
-          else
-            bun install --frozen-lockfile
-          fi
-
-      - name: Check Code Quality (Biome)
-        run: bun run check
-
-      - name: Test web public contracts and error reporting
-        run: bun test test/docs-observability.test.ts test/web-commerce.test.ts test/vs-pages.test.ts
-
-      - name: Public copy matches product.json and benchmark results
-        run: bun run check:copy
-
-      - name: Test Python API and benchmark harness without framework dependencies
-        run: |
-          python3 -B -m unittest discover -s packages/pypi/tests -v
-          python3 -B -m unittest discover -s bench/navigation -p 'test_*.py' -v
-          python3 -B -m unittest discover -s bench -p 'test_*.py' -v
-
-      - name: Test release recovery, Money contracts, and vendored crate checks
-        run: |
-          python3 -B -m unittest discover -s scripts -p 'test_*.py'
-          python3 -B scripts/test-ensure-trusted-publishers.py -v
-
-      - uses: SylphxAI/.github/.github/actions/money-access-verify@2ed1623dfecdfafdbf345216a36f51c68af5e96f
-        with:
-          test-only: 'true'
-
-      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@2ed1623dfecdfafdbf345216a36f51c68af5e96f
-        with:
-          test-only: 'true'
-
-      - name: Every manifest carries the same version
-        run: bun run check:versions
-
-      - name: Public repository runs on GitHub-hosted runners only
-        run: bun run check:runner-profiles
-
-      - name: Typecheck
-        run: bun run typecheck
-
-      - name: ASR scoring regression tests
-        run: |
-          python3 -m venv "$RUNNER_TEMP/asr-scoring"
-          "$RUNNER_TEMP/asr-scoring/bin/pip" install jiwer==4.0.0 opencc-python-reimplemented==0.1.7 cn2an==0.5.24 kanjize==1.6.1
-          "$RUNNER_TEMP/asr-scoring/bin/python" -B -m unittest discover -s bench-asr -p test_report.py
-
-  # Gate 4: scale-and-chaos (bounded conversion limits + production output ceiling).
-  scale-and-chaos:
-    name: scale-and-chaos
-    needs: [static-and-policy]
-    if: needs.static-and-policy.outputs.short-circuit != 'true' && needs.static-and-policy.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # 1.100.0
-        with:
-          toolchain: '1.100.0'
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: conversion-limits
-      - name: Check bounded conversion and chapter controls
-        run: |
-          cargo test --locked -p anymd-formats --no-default-features --test office_samples -- --nocapture
-          cargo test --locked -p anymd-formats --no-default-features --test text_encoding public_
-          cargo test --locked -p anymd-formats --no-default-features --lib archive_validation::
-          for module in limits ooxml epub pptx docx html csv xlsx; do
-            cargo test --locked -p anymd-formats --no-default-features --lib "$module::tests"
-          done
-      - name: Measure the production conversion ceiling
-        run: |
-          cargo test --locked -p anymd-formats --no-default-features --lib --no-run --message-format=json > /tmp/conversion-tests.json
-          binary=$(python3 -c 'import json; print(next(x["executable"] for line in open("/tmp/conversion-tests.json") if (x := json.loads(line)).get("executable") and x.get("profile", {}).get("test")))')
-          /usr/bin/time -v "$binary" epub::tests::production_cumulative_output_limit --exact --ignored --nocapture
-      - name: Check production library compilation
-        run: cargo check --locked -p anymd-formats --no-default-features
-
-  # Gate 5: e2e-and-live-truth (root Dockerfile build + MCP stdio smoke).
-  e2e-and-live-truth:
-    name: e2e-and-live-truth
-    needs: [static-and-policy, real-contracts]
-    if: needs.static-and-policy.outputs.short-circuit != 'true' && needs.static-and-policy.outputs.mcp-image == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 18
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build the root Dockerfile from source
-        run: docker build --tag anymd-mcp .
-      - name: Initialize MCP and list the four tools over stdio
-        run: |
-          timeout 30s python3 - <<'PYTEST'
-          import json
-          import subprocess
-
-          with subprocess.Popen(['docker', 'run', '--rm', '-i', 'anymd-mcp'],
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
-              def send(method, **fields):
-                  server.stdin.write(json.dumps({'jsonrpc': '2.0', 'method': method, **fields}) + '\n')
-                  server.stdin.flush()
-
-              send('initialize', id=1, params={'protocolVersion': '2024-11-05', 'capabilities': {},
-                                              'clientInfo': {'name': 'container-smoke', 'version': '1'}})
-              ready = json.loads(server.stdout.readline())
-              assert ready['id'] == 1 and 'tools' in ready['result']['capabilities'], ready
-              send('notifications/initialized')
-              send('tools/list', id=2)
-              response = json.loads(server.stdout.readline())
-              assert response['id'] == 2, response
-              names = sorted(tool['name'] for tool in response['result']['tools'])
-              assert names == ['inspect', 'outline', 'read', 'search'], names
-              print('MCP tools:', ', '.join(names))
-              server.stdin.close()
-              assert server.wait(timeout=5) == 0
-          PYTEST
+            send('initialize', id=1, params={'protocolVersion': '2024-11-05', 'capabilities': {},
+                                            'clientInfo': {'name': 'container-smoke', 'version': '1'}})
+            ready = json.loads(server.stdout.readline())
+            assert ready['id'] == 1 and 'tools' in ready['result']['capabilities'], ready
+            send('notifications/initialized')
+            send('tools/list', id=2)
+            response = json.loads(server.stdout.readline())
+            assert response['id'] == 2, response
+            names = sorted(tool['name'] for tool in response['result']['tools'])
+            assert names == ['inspect', 'outline', 'read', 'search'], names
+            print('MCP tools:', ', '.join(names))
+            server.stdin.close()
+            assert server.wait(timeout=5) == 0
+        PYTEST
 
   plugin-scan:
-    needs: [static-and-policy]
-    if: needs.static-and-policy.outputs.short-circuit != 'true' && needs.static-and-policy.outputs.code == 'true'
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/plugin-scan.yml
 
   navigation:
-    needs: [static-and-policy]
-    if: needs.static-and-policy.outputs.short-circuit != 'true' && github.event_name == 'pull_request' && needs.static-and-policy.outputs.navigation == 'true'
+    if: github.event_name == 'pull_request'
     permissions:
       contents: read
       id-token: write
@@ -335,7 +108,6 @@ jobs:
 
   # Manual CI includes Verify. Pushes to main trigger Verify independently.
   suite:
-    needs: [static-and-policy]
     if: github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
@@ -345,44 +117,55 @@ jobs:
     uses: ./.github/workflows/verify.yml
     secrets: inherit
 
-  # Single top-level required verdict publishing exact check name `ci-ok`.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [static-and-policy, formal-proofs, real-contracts, scale-and-chaos, e2e-and-live-truth, plugin-scan, navigation, suite]
+    needs: [gates, plugin-scan, navigation, suite]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    # The merge-group main-state check reads runs and checks.
     permissions:
       contents: read
+      actions: read
+      checks: read
       pull-requests: read
     steps:
-      - name: Require all 5 gates and triggered lanes
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-          SHORT_CIRCUIT: ${{ needs.static-and-policy.outputs.short-circuit || 'false' }}
-          CODE: ${{ needs.static-and-policy.outputs.code || 'true' }}
-          NAVIGATION: ${{ needs.static-and-policy.outputs.navigation || 'false' }}
-          MCP_IMAGE: ${{ needs.static-and-policy.outputs.mcp-image || 'false' }}
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          jq -en \
-            --argjson needs "$NEEDS" \
-            --arg sc "$SHORT_CIRCUIT" \
-            --arg code "$CODE" \
-            --arg nav "$NAVIGATION" \
-            --arg mcp "$MCP_IMAGE" \
-            --arg ev "$EVENT_NAME" '
-            def ok($k): $needs[$k].result == "success";
-            def ok_or_skip($k): $needs[$k].result == "success" or $needs[$k].result == "skipped";
-            ok("static-and-policy")
-            and ok("formal-proofs")
-            and (if ($sc == "true" or $code == "false") then ok_or_skip("real-contracts") and ok_or_skip("scale-and-chaos") and ok_or_skip("plugin-scan") else ok("real-contracts") and ok("scale-and-chaos") and ok("plugin-scan") end)
-            and (if ($sc == "true" or $mcp == "false") then ok_or_skip("e2e-and-live-truth") else ok("e2e-and-live-truth") end)
-            and (if ($sc != "true" and $ev == "pull_request" and $nav == "true") then ok("navigation") else ok_or_skip("navigation") end)
-            and (if $ev == "workflow_dispatch" then ok("suite") else ok_or_skip("suite") end)
-          '
-
       - uses: SylphxAI/.github/.github/actions/ci-ok@main
         with:
           needs: ${{ toJSON(needs) }}
-          required: static-and-policy
+          required: gates,plugin-scan${{ github.event_name == 'pull_request' && ',navigation' || '' }}${{ github.event_name == 'workflow_dispatch' && ',suite' || '' }}
+      - uses: SylphxAI/.github/.github/actions/main-red-gate@main
+        if: github.event_name == 'merge_group'
+        with:
+          mode: enforce
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Brand home matches its masters
+        uses: SylphxAI/.github/.github/actions/brand@main
+
+      - name: Check added lines for plain language
+        uses: SylphxAI/.github/.github/actions/plain-language@main
+
+      - name: Non-v7 ids on added lines (owner standards/identifiers.md)
+        uses: SylphxAI/.github/.github/actions/identifiers@main
+
+      - name: Added lines send chat through Notify
+        uses: SylphxAI/.github/.github/actions/chat-senders@main
+        with:
+          mode: fail
+
+      - name: Secret scan (ADR-6 security:secrets)
+        uses: SylphxAI/.github/.github/actions/secret-scan@main
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - uses: SylphxAI/.github/.github/actions/money-access-verify@2ed1623dfecdfafdbf345216a36f51c68af5e96f
+        with:
+          test-only: 'true'
+
+      - uses: SylphxAI/.github/.github/actions/money-catalogue-apply@2ed1623dfecdfafdbf345216a36f51c68af5e96f
+        with:
+          test-only: 'true'

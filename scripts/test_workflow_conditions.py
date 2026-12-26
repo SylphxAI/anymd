@@ -47,7 +47,7 @@ class MoneyCatalogueConditions(unittest.TestCase):
                        "github.ref": ref, "inputs.verify_only": verify}
             public = visibility == "public" and success
             write = public and event != "pull_request" and ref == "refs/heads/main" and verify is not True
-            read = public and event == "workflow_dispatch" and verify is True
+            read = public and event == "workflow_dispatch" and ref == "refs/heads/main" and verify is True
             with self.subTest(context=context, success=success):
                 self.assertEqual(eligible(gates["test"], context, success=success), public)
                 for name in ("preview", "production"):

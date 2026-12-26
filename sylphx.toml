@@ -38,9 +38,12 @@ hostname = "anymd.sylphx.com"
 service = "web"
 
 [ci]
+standard = "5-gate"
 merge = "direct"
 on_red = "revert"
-classes = ["release"]
+classes = ["release", "scorecard"]
+money_catalogue_workflows = ["money-catalogue.yml"]
+money_access_refusal_workflows = ["money-access-refusal.yml"]
 formal = "lean4"
 formal_oracle = "formal/limits/Main.lean"
 formal_differential_test = "crates/anymd-formats/tests/lean_differential.rs"

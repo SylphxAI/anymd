@@ -104,10 +104,6 @@ jobs:
             bun install --frozen-lockfile
           fi
 
-      - name: Test web contracts on web-only changes
-        if: ${{ needs.plan.outputs.scope == 'web' }}
-        run: bun test test/docs-observability.test.ts test/vs-pages.test.ts test/web-cli-grant.test.ts test/web-commerce.test.ts
-
       - name: Set up Rust (WASM)
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:

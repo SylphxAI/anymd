@@ -6,6 +6,7 @@ if [[ -n $(find formal -type l -print -quit) ]]; then
   exit 1
 fi
 cd formal/limits
+python3 -B evidence.py --check-sources
 # Exact bytes also reject duplicate keys, alternate package roots and dependencies.
 sha256sum -c <<'HASHES'
 cf08348ccea4c84af386555b8c67903f959d0668d2c1dc0b5cdfa91a1dc246cd  lake-manifest.json
