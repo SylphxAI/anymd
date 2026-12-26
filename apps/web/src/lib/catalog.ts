@@ -7,7 +7,8 @@ export const price = product.prices[0];
 export const tokenProduct = product.licence.token_product;
 
 export type Currency = keyof typeof price.unit_amounts;
-export const defaultCurrency: Currency = 'USD';
+if (!isCurrency(price.default_currency)) throw new Error('Unsupported catalogue default currency');
+export const defaultCurrency: Currency = price.default_currency;
 export const currencies = [defaultCurrency, ...(Object.keys(price.unit_amounts) as Currency[]).sort()
   .filter(code => code !== defaultCurrency)];
 

@@ -82,7 +82,13 @@ fn fixture(dir: &Path, variable: bool) -> PathBuf {
     path
 }
 fn hash(path: &Path) -> String {
-    anymd_core::codec::hex_encode(Sha256::digest(std::fs::read(path).unwrap()))
+    hash_bytes(&std::fs::read(path).unwrap())
+}
+fn hash_bytes(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 fn options() -> TimelineOptions {
     TimelineOptions {
@@ -121,10 +127,7 @@ fn hard_cut_nonzero_pts_audio_offset_overlap_and_real_frame_timestamp() {
     assert_eq!(frame.metadata.actual_ms, 1050);
     assert_eq!(frame.metadata.decoded_pts_us, 6_050_000);
     assert_eq!((frame.metadata.width, frame.metadata.height), (64, 48));
-    assert_eq!(
-        frame.metadata.sha256,
-        anymd_core::codec::hex_encode(Sha256::digest(&frame.png))
-    );
+    assert_eq!(frame.metadata.sha256, hash_bytes(&frame.png));
     // A keyframe timestamp or simply echoing 1031 cannot satisfy this check.
     assert_ne!(frame.metadata.actual_ms, frame.metadata.requested_ms as i64);
 }

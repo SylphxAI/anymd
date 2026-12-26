@@ -84,7 +84,10 @@ fn doctor() {
         println!("  {name:<14} {state}");
     }
     if pro::current_license().is_some() {
-        println!("anymd Pro ($29 once): active (cite_check, video_timeline, render_frame)");
+        println!(
+            "anymd Pro ({} once): active (cite_check, video_timeline, render_frame)",
+            env!("ANYMD_PRO_SHORT_PRICE")
+        );
     } else {
         println!("  {}", pro::discovery_hint());
     }

@@ -59,7 +59,7 @@ pub(super) fn verify_model(spec: &ModelSpec, path: &Path) -> Result<(), String> 
         }
         hash.update(&buffer[..n]);
     }
-    let digest = anymd_core::codec::hex_encode(hash.finalize());
+    let digest = crate::digest_hex(hash.finalize());
     if digest != spec.sha256 {
         return Err(format!(
             "model checksum mismatch: {} is not the pinned {}",

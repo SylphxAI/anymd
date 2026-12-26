@@ -2,7 +2,7 @@ use std::io::Write;
 
 use crate::document::EvidenceKind;
 
-pub const USAGE: &str = "\
+pub const USAGE: &str = concat!("\
 anymd — any file → clean Markdown for AI agents
 
 Usage:
@@ -20,7 +20,7 @@ Usage:
   anymd setup [--dry-run] [--remove]  Add anymd to the MCP clients on this machine
                                       (Claude Code, Codex, Cursor, VS Code, Claude Desktop,
                                       Windsurf, Gemini CLI); --remove undoes it
-  anymd pro status | buy | activate <token> Show, buy or activate an anymd Pro licence ($29 once)
+  anymd pro status | buy | activate <token> Show, buy or activate an anymd Pro licence (", env!("ANYMD_PRO_SHORT_PRICE"), " once)
   anymd doctor                        Print version and optional tool availability
   anymd version                       Print the version
 
@@ -58,7 +58,7 @@ Search options:
       --                   Treat all following arguments as literal inputs
 
 Formats: PDF, DOCX, PPTX, XLSX/XLS/ODS, CSV/TSV, EPUB, HTML and web URLs, Markdown/text,
-images (metadata + OCR), audio/video (metadata, chapters, subtitles), SRT/VTT.";
+images (metadata + OCR), audio/video (metadata, chapters, subtitles), SRT/VTT.");
 
 pub(super) struct CommandOutput {
     pub(super) text: String,

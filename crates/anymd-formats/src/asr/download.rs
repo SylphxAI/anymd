@@ -107,11 +107,7 @@ pub fn download_model(spec: &ModelSpec, dir: &Path, base_url: &str) -> Result<Pa
             spec.bytes
         ));
     }
-    let digest: String = hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let digest = crate::digest_hex(hasher.finalize());
     if digest != spec.sha256 {
         return Err(format!(
             "model checksum mismatch for {}: expected sha256 {}, got {digest}; the download was discarded",

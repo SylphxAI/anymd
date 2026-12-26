@@ -13,8 +13,8 @@ impl fmt::Display for ProRequired {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{} is part of anymd Pro ($29 one-time offline licence). See current pricing or buy it with `anymd pro buy`. Learn more: {PRO_URL}",
-            self.feature
+            "{} is part of anymd Pro ({} one-time offline licence). See current pricing or buy it with `anymd pro buy`. Learn more: {PRO_URL}",
+            self.feature, env!("ANYMD_PRO_SHORT_PRICE")
         )
     }
 }
