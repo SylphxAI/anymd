@@ -2,6 +2,7 @@
 
 mod accessibility;
 mod catalog_signals;
+pub mod codec;
 mod cos_document;
 #[cfg(feature = "formats")]
 pub mod document;
@@ -206,7 +207,7 @@ pub fn hash_file(path: &Path, max_file_bytes: u64) -> Result<FileHash, HashError
 
     Ok(FileHash {
         path: path.to_string_lossy().to_string(),
-        source_hash: hex::encode(Sha256::digest(&bytes)),
+        source_hash: codec::hex_encode(Sha256::digest(&bytes)),
         file_size,
         route: HASH_ROUTE.into(),
     })

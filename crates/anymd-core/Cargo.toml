@@ -17,10 +17,8 @@ categories = ["parsing", "text-processing"]
 path = "src/lib.rs"
 
 [dependencies]
-hex = "0.4.3"
 anymd-formats = { workspace = true, default-features = false, optional = true }
 anymd-pdf = { workspace = true }
-base64 = "0.23.1"
 flate2 = "1.1.11"
 hayro = "0.9.0"
 image = { version = "0.25.10", default-features = false, features = ["png"] }

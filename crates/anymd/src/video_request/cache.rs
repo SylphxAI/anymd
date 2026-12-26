@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 pub(super) fn hash(bytes: &[u8]) -> String {
-    hex::encode(Sha256::digest(bytes))
+    anymd_core::codec::hex_encode(Sha256::digest(bytes))
 }
 pub(super) fn remaining(deadline: Instant) -> Result<u64, String> {
     let ms = deadline

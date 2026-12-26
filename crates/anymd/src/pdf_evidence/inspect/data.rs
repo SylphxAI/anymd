@@ -1,6 +1,6 @@
-use anymd_core::text_index::{TextIndexError, extract_page_texts};
+use anymd_core::text_index::{extract_page_texts, TextIndexError};
 use anymd_core::{ENGINE_NAME, ENGINE_VERSION};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::path::Path;
 
 use crate::schema::PdfSource;

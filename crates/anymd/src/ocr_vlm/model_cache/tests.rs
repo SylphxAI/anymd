@@ -4,7 +4,7 @@ use super::*;
 fn checksum_rejects_a_changed_cache_file() {
     let mut file = tempfile::NamedTempFile::new().unwrap();
     file.write_all(b"hello").unwrap();
-    let hash = hex::encode(Sha256::digest(b"hello"));
+    let hash = anymd_core::codec::hex_encode(Sha256::digest(b"hello"));
     assert!(verified(file.path(), &hash).unwrap());
     file.write_all(b" changed").unwrap();
     assert!(!verified(file.path(), &hash).unwrap());

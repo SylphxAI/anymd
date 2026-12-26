@@ -1,6 +1,5 @@
 use std::io::{Cursor, Read};
 
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use flate2::read::ZlibDecoder;
 use image::{codecs::png::PngEncoder, ExtendedColorType, ImageEncoder};
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream};
@@ -166,7 +165,7 @@ pub(super) fn decode_image(
         budget.unsupported = true;
         return None;
     }
-    let data = BASE64.encode(&png);
+    let data = crate::codec::b64_encode(&png);
     let encoded_bytes = data.len();
     Some(DecodedImage {
         width,

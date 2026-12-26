@@ -35,7 +35,6 @@ use {
 #[cfg(test)]
 use {
     super::COMPANION_PUBLIC_KEYS,
-    base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine},
     ed25519_dalek::VerifyingKey,
     release::{signed_message, verify_manifest},
 };

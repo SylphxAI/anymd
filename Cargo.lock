@@ -158,12 +158,10 @@ dependencies = [
  "anymd-formats",
  "anymd-ocr-vlm",
  "axum",
- "base64 0.23.1",
  "chrono",
  "command-group",
  "ed25519-dalek",
  "getrandom 0.4.3",
- "hex",
  "ignore",
  "image",
  "rmcp",
@@ -195,10 +193,8 @@ dependencies = [
  "anymd-formats",
  "anymd-pdf",
  "anymd-pdf-extract",
- "base64 0.23.1",
  "flate2",
  "hayro",
- "hex",
  "image",
  "lopdf",
  "rcgen",
@@ -219,7 +215,6 @@ dependencies = [
  "calamine",
  "csv",
  "ego-tree",
- "hex",
  "hound",
  "image",
  "imagesize",
@@ -2273,12 +2268,6 @@ name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
-
-[[package]]
-name = "hex"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hound"

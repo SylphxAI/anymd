@@ -162,7 +162,7 @@ pub(super) fn run_http_provider(
     let page = region["page"].as_u64().unwrap_or(0);
     let region_id = region["region_id"].as_str().unwrap_or("unknown");
     let mime_type = region["mime_type"].as_str().unwrap_or("image/png");
-    let image_b64 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png);
+    let image_b64 = anymd_core::codec::b64_encode(png);
     let body =
         match build_http_request_body(config, &image_b64, mime_type, source, region, languages) {
             Ok(body) => body,
