@@ -16,7 +16,7 @@ fn missing_model_without_permission_does_not_create_cache() {
 fn cached_model_verification_rejects_wrong_size_and_same_size_corruption() {
     use sha2::{Digest, Sha256};
     let body = b"test weights";
-    let hash = anymd_core::codec::hex_encode(Sha256::digest(body));
+    let hash = crate::digest_hex(Sha256::digest(body));
     let spec = ModelSpec {
         name: "test.gguf",
         bytes: body.len() as u64,
@@ -70,10 +70,7 @@ fn download_verifies_hash_and_renames_atomically() {
     let body = b"not really a ggml model".to_vec();
     // sha256("not really a ggml model")
     use sha2::{Digest, Sha256};
-    let good: String = Sha256::digest(&body)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let good = crate::digest_hex(Sha256::digest(&body));
     let good: &'static str = Box::leak(good.into_boxed_str());
 
     let dir = tempfile::tempdir().unwrap();

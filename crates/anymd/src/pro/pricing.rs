@@ -32,10 +32,7 @@ pub fn pre_checkout_disclosure(currency_code: &str) -> String {
 
 /// Crisp, non-blocking Aha hint for CLI conversion/doctor/setup discovery.
 pub fn discovery_hint() -> String {
-    let price = format_currency_price(DEFAULT_CURRENCY).unwrap().1;
-    let short = price
-        .strip_prefix("US$")
-        .map_or_else(|| price.to_owned(), |amount| format!("${amount}"));
+    let short = env!("ANYMD_PRO_SHORT_PRICE");
     format!(
         "anymd Pro ({short} once): verify PDF quotes (`cite_check`) and extract SHA-256 video frames offline — run `anymd pro buy` or visit {PRO_URL}"
     )

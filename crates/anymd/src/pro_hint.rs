@@ -49,7 +49,8 @@ fn show_once(
     };
     let _ = writeln!(
         stderr,
-        "anymd Pro: {feature} (US$29 once). Visit {}?entry_surface={surface}, then run `anymd login`.",
+        "anymd Pro: {feature} ({} once). Visit {}?entry_surface={surface}, then run `anymd login`.",
+        env!("ANYMD_PRO_PRICE"),
         pro::PRO_URL
     );
 }

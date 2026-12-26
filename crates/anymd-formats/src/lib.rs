@@ -42,3 +42,8 @@ pub use markdown_table::{markdown_table, table_cell};
 pub use types::{
     ConversionLimit, ConvertError, Converted, Options, Revisions, Section, SourceAccess,
 };
+
+#[cfg(feature = "native")]
+fn digest_hex(digest: sha2::digest::Output<sha2::Sha256>) -> String {
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}

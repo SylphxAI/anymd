@@ -37,13 +37,12 @@ pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// and its checksum manifest.
 pub const RELEASE_DOWNLOAD_BASE: &str = "https://github.com/SylphxAI/anymd/releases/download";
 pub const SERVER_INFO_META_KEY: &str = "io.modelcontextprotocol/serverInfo";
-pub const SERVER_INSTRUCTIONS: &str =
-    "Local document reader for agents. read turns any file, URL, or directory listing into clean \
+pub const SERVER_INSTRUCTIONS: &str = concat!("Local document reader for agents. read turns any file, URL, or directory listing into clean \
 Markdown (PDF, Office, EPUB, HTML, CSV, images, media) with page/slide/sheet markers and a cursor \
 for long documents. Use read with lookup for one exact value from a local CSV, TSV or XLSX. \
 outline returns a document tree; read node fetches a section. search finds text across files and directories with page locators and node title paths. inspect \
 renders, crops, OCRs, diffs, or returns structured JSON for PDFs. No cloud API key is required. \
-anymd Pro ($29 once, `anymd pro buy` or https://anymd.sylphx.com/pricing) adds inspect cite_check (accepts read/search output directly) and video_timeline / render_frame for verifiable video evidence.";
+anymd Pro (", env!("ANYMD_PRO_SHORT_PRICE"), " once, `anymd pro buy` or https://anymd.sylphx.com/pricing) adds inspect cite_check (accepts read/search output directly) and video_timeline / render_frame for verifiable video evidence.");
 
 #[cfg(test)]
 #[path = "lib_tests.rs"]

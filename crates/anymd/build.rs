@@ -67,6 +67,13 @@ fn main() {
         }
         (code, format!("{symbol}{whole}"))
     });
+    let (_, display) = prices.iter().find(|(code, _)| *code == default).unwrap();
+    // Also needed by static CLI help and MCP instructions (concat! takes literals).
+    println!("cargo:rustc-env=ANYMD_PRO_PRICE={display}");
+    println!(
+        "cargo:rustc-env=ANYMD_PRO_SHORT_PRICE={}",
+        display.strip_prefix("US").unwrap_or(display)
+    );
     let out = env::var_os("OUT_DIR").unwrap();
     fs::write(Path::new(&out).join("prices.rs"),format!("pub const PRO_CURRENCIES: &[(&str, &str)] = &{prices:?};\npub(super) const DEFAULT_CURRENCY: &str = {default:?};")).unwrap();
 }
