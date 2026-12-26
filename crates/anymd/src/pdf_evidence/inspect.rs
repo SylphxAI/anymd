@@ -1,7 +1,7 @@
 use anymd_core::hash_file;
 use anymd_core::url_fetch::{cleanup_temp_file, fetch_url_to_temp_file};
 use rmcp::model::CallToolResult;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::path::PathBuf;
 
 use crate::evidence::attach_evidence;

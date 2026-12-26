@@ -1,6 +1,4 @@
 //! Release asset names and the version-bound signed manifest.
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine;
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 
 /// The release-asset platform key (the npm package suffix) of this build.
@@ -64,15 +62,13 @@ pub(super) fn verify_manifest(
     signature_b64: &str,
     keys: &[&str],
 ) -> Result<(), String> {
-    let signature = URL_SAFE_NO_PAD
-        .decode(signature_b64.trim())
+    let signature = anymd_core::codec::b64url_decode_nopad(signature_b64.trim())
         .ok()
         .and_then(|bytes| Signature::from_slice(&bytes).ok())
         .ok_or("OCR engine manifest signature is malformed")?;
     let message = signed_message(version, manifest);
     let verified = keys.iter().any(|key| {
-        URL_SAFE_NO_PAD
-            .decode(key)
+        anymd_core::codec::b64url_decode_nopad(key)
             .ok()
             .and_then(|raw| <[u8; 32]>::try_from(raw).ok())
             .and_then(|raw| VerifyingKey::from_bytes(&raw).ok())

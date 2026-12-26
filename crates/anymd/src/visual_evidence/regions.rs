@@ -2,7 +2,6 @@ use anymd_core::render::{
     crop_pixels_for_bounding_box, crop_rendered_page_png_with_limit, BoundingBox, RenderDocument,
     DEFAULT_MAX_RENDER_OUTPUT_BYTES, DEFAULT_MAX_RENDER_PIXELS, DEFAULT_RENDER_SCALE,
 };
-use base64::Engine;
 use rmcp::model::CallToolResult;
 use serde_json::{json, Value};
 
@@ -177,7 +176,7 @@ pub fn extract_regions(value: Value) -> Result<CallToolResult, rmcp::ErrorData> 
                         include_image.then_some(image_base_index + source_images.len() + 1);
                     if include_image {
                         source_images.push(ImagePart {
-                            data: base64::engine::general_purpose::STANDARD.encode(&png),
+                            data: anymd_core::codec::b64_encode(&png),
                             mime_type: "image/png",
                         });
                     }

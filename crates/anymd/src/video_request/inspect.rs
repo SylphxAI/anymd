@@ -71,9 +71,8 @@ pub(crate) fn inspect(
             for frame in payload["frames"].as_array().into_iter().flatten() {
                 if let Some(path) = frame["image_path"].as_str() {
                     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-                    use base64::Engine;
                     images.push(rmcp::model::ContentBlock::image(
-                        base64::engine::general_purpose::STANDARD.encode(bytes),
+                        anymd_core::codec::b64_encode(bytes),
                         "image/png",
                     ));
                 }

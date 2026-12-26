@@ -41,7 +41,7 @@ impl ParsedPdf {
                 "File exceeds maximum size of {max_file_bytes} bytes."
             )));
         }
-        let source_hash = hex::encode(Sha256::digest(&bytes));
+        let source_hash = crate::codec::hex_encode(Sha256::digest(&bytes));
         let is_linearized = detect_pdfjs_linearization(&bytes);
         let mut document = Document::load_mem(&bytes).map_err(extraction_error)?;
         // lopdf automatically decrypts PDFs that accept the empty password and

@@ -22,7 +22,6 @@ path = "src/lib.rs"
 ignored = ["sylphx-mcp-kit", "kamadak-exif"]
 
 [dependencies]
-hex = "0.4.3"
 sylphx-mcp-kit = { version = "0.8.19", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

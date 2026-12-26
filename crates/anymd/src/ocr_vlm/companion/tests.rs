@@ -26,7 +26,7 @@ fn missing_or_stale_companion_gives_the_setup_notice() {
     std::fs::write(dir.path().join(companion_file_name()), b"x").unwrap();
     std::fs::write(
         dir.path().join(COMPANION_HASH_FILE),
-        hex::encode(Sha256::digest(b"x")),
+        anymd_core::codec::hex_encode(Sha256::digest(b"x")),
     )
     .unwrap();
     std::fs::write(dir.path().join(COMPANION_VERSION_FILE), "0.0.0").unwrap();
@@ -46,10 +46,10 @@ fn signing_key() -> SigningKey {
     SigningKey::from_bytes(&[7; 32])
 }
 fn public_key(key: &SigningKey) -> String {
-    URL_SAFE_NO_PAD.encode(key.verifying_key().to_bytes())
+    anymd_core::codec::b64url_encode_nopad(key.verifying_key().to_bytes())
 }
 fn sign(key: &SigningKey, version: &str, manifest: &str) -> String {
-    URL_SAFE_NO_PAD.encode(key.sign(&signed_message(version, manifest)).to_bytes())
+    anymd_core::codec::b64url_encode_nopad(key.sign(&signed_message(version, manifest)).to_bytes())
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn manifest_signature_binds_the_version_and_the_bytes() {
     assert!(verify_manifest("1.2.3", manifest, "not-a-signature", &keys).is_err());
     // The compiled-in list holds valid public keys.
     for key in COMPANION_PUBLIC_KEYS {
-        let raw = URL_SAFE_NO_PAD.decode(key).unwrap();
+        let raw = anymd_core::codec::b64url_decode_nopad(key).unwrap();
         assert!(VerifyingKey::from_bytes(&<[u8; 32]>::try_from(raw).unwrap()).is_ok());
     }
 }
@@ -117,10 +117,16 @@ struct Release {
 fn release(key: &SigningKey, signed_version: &str, reported: &str, tamper: bool) -> Release {
     let asset = companion_asset("test-plat");
     let binary = format!("#!/bin/sh\necho 'anymd-ocr-vlm {reported}'\n").into_bytes();
-    let manifest = format!("{}  {asset}\n", hex::encode(Sha256::digest(&binary)));
+    let manifest = format!(
+        "{}  {asset}\n",
+        anymd_core::codec::hex_encode(Sha256::digest(&binary))
+    );
     let signature = sign(key, signed_version, &manifest);
     let served = if tamper {
-        format!("{}  {asset}\n", hex::encode(Sha256::digest(b"evil")))
+        format!(
+            "{}  {asset}\n",
+            anymd_core::codec::hex_encode(Sha256::digest(b"evil"))
+        )
     } else {
         manifest
     };
@@ -257,7 +263,7 @@ fn companion_in(root: &Path, bytes: &[u8]) {
     std::fs::write(root.join(companion_file_name()), bytes).unwrap();
     std::fs::write(
         root.join(COMPANION_HASH_FILE),
-        hex::encode(Sha256::digest(bytes)),
+        anymd_core::codec::hex_encode(Sha256::digest(bytes)),
     )
     .unwrap();
     std::fs::write(root.join(COMPANION_VERSION_FILE), env!("CARGO_PKG_VERSION")).unwrap();

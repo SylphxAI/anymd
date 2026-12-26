@@ -41,10 +41,8 @@ fn inspect_rejects_max_plus_one_raw_targets_before_file_io() {
     .unwrap();
     let payload = result.structured_content.unwrap();
     assert_eq!(payload["results"][0]["success"], false);
-    assert!(
-        payload["results"][0]["error"]
-            .as_str()
-            .unwrap()
-            .contains("10001 selected pages")
-    );
+    assert!(payload["results"][0]["error"]
+        .as_str()
+        .unwrap()
+        .contains("10001 selected pages"));
 }

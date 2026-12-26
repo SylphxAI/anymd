@@ -2,13 +2,13 @@
 //! the browser's Auth session never leaves the web server in plaintext.
 use std::{process::Command, time::Duration};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{bail, Context, Result};
 use axum::{
-    Router,
     extract::{Query, State},
-    http::{HeaderMap, StatusCode, header},
+    http::{header, HeaderMap, StatusCode},
     response::IntoResponse,
     routing::get,
+    Router,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -31,7 +31,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let origin = origin(&std::env::var("ANYMD_APP_ORIGIN").unwrap_or_else(|_| WEB_ORIGIN.into()))?;
     let verifier = random_hex::<32>()?;
     let state = random_hex::<16>()?;
-    let challenge = hex::encode(Sha256::digest(verifier.as_bytes()));
+    let challenge = anymd_core::codec::hex_encode(Sha256::digest(verifier.as_bytes()));
     let grant = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?
@@ -85,7 +85,7 @@ fn random_hex<const N: usize>() -> Result<String> {
     let mut bytes = [0; N];
     getrandom::fill(&mut bytes)
         .map_err(|_| anyhow::anyhow!("Could not get secure randomness for sign-in."))?;
-    Ok(hex::encode(bytes))
+    Ok(anymd_core::codec::hex_encode(bytes))
 }
 
 #[derive(Clone)]

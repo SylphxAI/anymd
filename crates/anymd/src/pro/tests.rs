@@ -1,8 +1,6 @@
 use super::cli::{checkout, run_with};
 use super::license::{policy, policy_with, test_policy};
 use super::*;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine;
 use ed25519_dalek::{Signer, SigningKey};
 
 fn verify_token_with(token: &str, keys: &[&str]) -> Result<ProLicense, LicenseError> {
@@ -14,15 +12,15 @@ fn key(seed: u8) -> SigningKey {
 }
 
 fn public(key: &SigningKey) -> String {
-    URL_SAFE_NO_PAD.encode(key.verifying_key().to_bytes())
+    anymd_core::codec::b64url_encode_nopad(key.verifying_key().to_bytes())
 }
 
 fn token(key: &SigningKey, payload: &str) -> String {
     let sig = key.sign(payload.as_bytes());
     format!(
         "{}.{}",
-        URL_SAFE_NO_PAD.encode(payload),
-        URL_SAFE_NO_PAD.encode(sig.to_bytes())
+        anymd_core::codec::b64url_encode_nopad(payload),
+        anymd_core::codec::b64url_encode_nopad(sig.to_bytes())
     )
 }
 
@@ -95,7 +93,7 @@ fn bad_signature() {
     let sig = t.split_once('.').unwrap().1;
     let forged = format!(
         "{}.{sig}",
-        URL_SAFE_NO_PAD.encode(r#"{"plan":"pro","issuedAt":1}"#)
+        anymd_core::codec::b64url_encode_nopad(r#"{"plan":"pro","issuedAt":1}"#)
     );
     assert_eq!(
         verify_token_with(&forged, &[&public(&k)]),

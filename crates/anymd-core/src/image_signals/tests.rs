@@ -1,6 +1,5 @@
 use std::io::Write;
 
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use lopdf::{content::Operation, dictionary, Stream};
 
 use super::decode::{apply_decode, bounded_stream_content, decode_coefficients, to_uint8_clamp};
@@ -59,8 +58,7 @@ fn extracts_gray_and_rgb_pixels_as_bounded_png_payloads() {
         assert_eq!(signals.images[0]["width"], 2);
         assert_eq!(signals.images[0]["height"], 2);
         assert_eq!(signals.images[0]["format"], format);
-        let encoded = BASE64
-            .decode(signals.images[0]["data"].as_str().expect("base64"))
+        let encoded = crate::codec::b64_decode(signals.images[0]["data"].as_str().expect("base64"))
             .expect("decode base64");
         assert_eq!(&encoded[..8], b"\x89PNG\r\n\x1a\n");
     }
@@ -291,8 +289,7 @@ fn applies_device_gray_decode_array_with_javascript_uint8_clamping() {
 
     let signals = extract_image_signals(&document, &[(1, page)], &[1]);
     assert!(signals.warnings.is_empty());
-    let encoded = BASE64
-        .decode(signals.images[0]["data"].as_str().expect("base64"))
+    let encoded = crate::codec::b64_decode(signals.images[0]["data"].as_str().expect("base64"))
         .expect("decode base64");
     let rgba = image::load_from_memory(&encoded)
         .expect("decode PNG")

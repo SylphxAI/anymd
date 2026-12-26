@@ -63,7 +63,7 @@ pub(super) fn file_digest(path: &Path) -> Result<Option<String>, String> {
         }
         digest.update(&buffer[..n]);
     }
-    Ok(Some(hex::encode(digest.finalize())))
+    Ok(Some(anymd_core::codec::hex_encode(digest.finalize())))
 }
 
 #[cfg(test)]

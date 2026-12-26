@@ -93,7 +93,7 @@ pub fn ocr_pages(value: Value) -> Result<CallToolResult, rmcp::ErrorData> {
                 let data = encoded["content"][index as usize]["data"]
                     .as_str()
                     .ok_or_else(|| "Rendered OCR input image is missing.".to_string())?;
-                let png = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, data)
+                let png = anymd_core::codec::b64_decode(data)
                     .map_err(|_| "Rendered OCR input image is invalid.".to_string())?;
                 let remaining_ms = u64::try_from(
                     request_deadline
