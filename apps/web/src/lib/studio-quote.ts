@@ -1,3 +1,5 @@
+import { parseInline, parseMarkdown } from './studio-markdown';
+
 export type SourceUnit = { label: string; text: string; status?: 'ok' | 'empty' | 'extraction_error' };
 export type QuoteMatch = { label: string; before: string; matched: string; after: string };
 
@@ -38,15 +40,43 @@ function isLowSurrogate(text: string, index: number) {
   return code >= 0xdc00 && code <= 0xdfff;
 }
 
+function visibleText(text: string) {
+  return /[\\`*]/.test(text) ? parseInline(text).map(span => span.text).join('') : text;
+}
+
+// Search the Markdown first. Only parse on a miss, using Preview's own rules
+// so a copied row matches without joining adjacent records or source units.
+function* quoteCandidates(text: string) {
+  yield text;
+  if (!/[|\\`*>]/.test(text)) return;
+  for (const block of parseMarkdown(text).blocks) {
+    switch (block.kind) {
+      case 'marker':
+      case 'code': break; // Code is already literal in the Markdown.
+      case 'table':
+        yield block.header.map(visibleText).join(' ');
+        for (const row of block.rows) yield row.map(visibleText).join(' ');
+        break;
+      case 'list':
+        for (const item of block.items) yield visibleText(item);
+        break;
+      default: yield visibleText(block.text);
+    }
+  }
+}
+
 export function findQuoteMatches(units: SourceUnit[], needle: string): QuoteMatch[] {
   const matches: QuoteMatch[] = [];
   if (needle.length < 3) return matches;
   for (const { label, text } of units) {
-    const display = clean(text);
-    const folded = display.toLowerCase();
-    const start = folded.indexOf(needle);
-    if (start < 0) continue;
-    matches.push({ label, ...excerpt(display, folded, start, needle.length) });
+    for (const candidate of quoteCandidates(text)) {
+      const display = clean(candidate);
+      const folded = display.toLowerCase();
+      const start = folded.indexOf(needle);
+      if (start < 0) continue;
+      matches.push({ label, ...excerpt(display, folded, start, needle.length) });
+      break;
+    }
     if (matches.length === 3) break;
   }
   return matches;

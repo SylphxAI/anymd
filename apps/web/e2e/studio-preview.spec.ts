@@ -54,12 +54,16 @@ for (const locale of locales) {
       await expect(rendered.locator('[style], a, img')).toHaveCount(0);
       expect(await pane.boundingBox()).toEqual(geometry);
       expect(await checkWidth()).toBe(0);
+      const quote = studio.getByLabel(locale.quote);
+      const row = await rendered.locator('tbody tr').first().innerText();
+      await quote.fill(row);
+      await studio.getByRole('button', { name: locale.find }).click();
+      await expect(studio.locator('.studio-excerpts mark')).toHaveText(row);
       await raw.click();
       await expect(output).toBeVisible();
       expect(await output.textContent()).toBe(before);
       expect(workers).toBe(converted);
 
-      const quote = studio.getByLabel(locale.quote);
       await quote.fill(sample.title.toUpperCase());
       await studio.getByRole('button', { name: locale.find }).click();
       await expect(studio.locator('.studio-excerpts mark')).toHaveText(sample.title);

@@ -27,3 +27,14 @@ test('centers a short excerpt on the match without splitting emoji or long match
   const long = 'x'.repeat(160);
   assert.equal(find(['Start ' + long + ' end'], long)[0].matched, long);
 });
+
+test('matches preview text within a row, not across rows or literal separators', () => {
+  const table = 'Place|Count|Month\n-|-|-\n**A\\|B**|４２|May|\n|East|18|June|';
+  assert.deepEqual(find([table], 'A|B\t42 May'), [
+    { label: 'page 1', before: '', matched: 'A|B 42 May', after: '' },
+  ]);
+  assert.equal(find([table], 'East|18')[0].matched, 'East|18');
+  assert.deepEqual(find([table], 'May East'), []);
+  assert.deepEqual(find(['East|18', '```\n' + table + '\n```'], 'East 18'), []);
+  assert.equal(find(['- Read **Field** `Notes`'], 'read field notes')[0].matched, 'Read Field Notes');
+});
