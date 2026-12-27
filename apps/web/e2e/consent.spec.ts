@@ -179,7 +179,8 @@ test('checkout works with no consent and sends no GA commands or analytics stora
     Object.defineProperty(window, '__storageWrites', {value:writes});
   });
   const bindings = await captureBindings(page);
-  await page.route('**/api/auth/session*', route => route.fulfill({json:{authConfigured:true, user:{name:'Test', email:'test@example.invalid'}}}));
+  await page.route('**/api/anymd/account', route => route.fulfill({json:{sessionRef:'fixture',plan:'Free OSS',entitlementActive:false,features:[]}}));
+  await page.route('**/api/auth/session*', route => route.fulfill({json:{authConfigured:true, user:{sessionRef:'fixture',name:'Test', email:'test@example.invalid'}}}));
   await page.route('**/api/anymd/checkout', async route => {
     expect(route.request().postDataJSON()).toMatchObject({entrySurface:'studio_cite_preview'});
     expect(await commands(page)).toEqual([]);
@@ -245,7 +246,8 @@ for (const [label, choice, serverGpc, expected] of [
   test('browser checkout: ' + label, async ({ page }) => {
     const bindings = await captureBindings(page);
     await isolate(page, label.startsWith('Australia') ? 'AU' : 'CA');
-    await page.route('**/api/auth/session*', route => route.fulfill({json:{authConfigured:true, user:{name:'Test', email:'test@example.invalid'}}}));
+    await page.route('**/api/anymd/account', route => route.fulfill({json:{sessionRef:'fixture',plan:'Free OSS',entitlementActive:false,features:[]}}));
+    await page.route('**/api/auth/session*', route => route.fulfill({json:{authConfigured:true, user:{sessionRef:'fixture',name:'Test', email:'test@example.invalid'}}}));
     await page.route('**/api/anymd/checkout', route => route.fulfill({json:{url:'/pro/thanks?session_id=cs_test_Fixture123', gpc:serverGpc}}));
     await page.goto('/pricing?gclid=Ad-Click_123&utm_source=search&proof=private');
     await expect(page.locator('#anymd-google-tag')).toHaveCount(1);
@@ -282,7 +284,7 @@ test('checkout accepts only existing funnel labels in Money metadata', async ({ 
     const checkoutIntent = randomBytes(32).toString('hex');
     const response = await page.request.post('/api/anymd/checkout', {
       headers:{origin, 'sec-gpc':'1'},
-      data:{currency:'USD', consent:true, checkoutIntent, entrySurface, metadata:{customer:'private@example.invalid'}},
+      data:{sessionRef:(await (await page.request.get('/api/auth/session')).json()).user.sessionRef, currency:'USD', consent:true, checkoutIntent, entrySurface, metadata:{customer:'private@example.invalid'}},
     });
     expect(response.ok()).toBe(true);
     expect(await moneyCheckoutMetadata(page, checkoutIntent)).toEqual({entry_surface:expected});

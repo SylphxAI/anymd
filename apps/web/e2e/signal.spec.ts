@@ -145,7 +145,7 @@ test('real checkout BFF batches are idempotent and strictly consent-gated; a Sig
     const run = async () => {
       const res = await page.request.post('/api/anymd/checkout', {
         headers:{Origin:baseURL!, ...(gpc ? {'Sec-GPC':gpc} : {})},
-        data:{currency:'USD', consent:true, analyticsGranted, checkoutIntent, entrySurface:'cli_pdf'},
+        data:{sessionRef:(await (await page.request.get('/api/auth/session')).json()).user.sessionRef, currency:'USD', consent:true, analyticsGranted, checkoutIntent, entrySurface:'cli_pdf'},
       });
       expect(res.ok()).toBe(true);
       expect(await res.json()).toEqual({url:'https://checkout.stripe.com/c/pay/cs_test_Fixture123', gpc:gpc === '1'});

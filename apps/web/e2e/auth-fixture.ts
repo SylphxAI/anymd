@@ -17,15 +17,17 @@ function issueTicket(request: Request) {
     : scenario === 'anymd-fixture-returning-user' ? {is_new_user:false} : {});
   return ticket;
 }
-const activeSessions = new Set<string>();
+const fixtureUser = 'usr_fixture001';
+const activeSessions = new Map<string, string>();
+const moneyTokens = new Map<string, string>();
+const proCases = new Map<string, {state:string; reads:number; attempts:unknown[]}>();
 const legacySession = fixtureLegacySession;
-activeSessions.add(legacySession);
+activeSessions.set(legacySession, fixtureUser);
 const flow = randomBytes(32).toString('base64url');
 const challenges = new Map<string, string>();
 const checkoutMetadata = new Map<string, unknown>();
 const bindings = new Map<string, unknown[]>();
 const checkoutBatches = new Map<string, unknown[]>();
-const fixtureUser = 'usr_fixture001';
 const fixturePort = Number(process.env.ANYMD_FIXTURE_PORT ?? 3031);
 const appOrigin = process.env.ANYMD_APP_ORIGIN ?? fixtureApp;
 const authOrigin = process.env.ANYMD_FIXTURE_ORIGIN ?? fixtureAuth;
@@ -40,6 +42,21 @@ const liveOpsExposures: unknown[] = [];
 serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SSL_CERT, key:process.env.NITRO_SSL_KEY}, async fetch(request: Request) {
   const url = new URL(request.url);
   if (url.pathname === '/health') return new Response('ok');
+  // A unique account per journey; mutations never depend on read count or worker order.
+  if (url.pathname === '/test/pro') {
+    const id = url.searchParams.get('id') ?? '';
+    if (!/^[a-f0-9]{24}$/.test(id)) return new Response(null, {status:400});
+    const user = 'usr_' + id;
+    const scenario = proCases.get(user);
+    if (request.method === 'GET') return Response.json(scenario ?? null);
+    const state = url.searchParams.get('state') ?? '';
+    if (request.method !== 'POST' || !['free', 'owner', 'unavailable', 'mismatch'].includes(state)) return new Response(null, {status:400});
+    if (scenario) scenario.state = state;
+    else proCases.set(user, {state, reads:0, attempts:[]});
+    const session = 'identity_org_session_' + id;
+    activeSessions.set(session, user);
+    return Response.json({session});
+  }
   if (liveOpsSalt && liveOpsKey) {
     if (url.pathname === '/test/liveops-reset' && request.method === 'POST') { liveOpsVersion = 7; liveOpsExposures.length = 0; return Response.json({ ok: true }); }
     if (url.pathname === '/test/liveops-version' && request.method === 'POST') { const body = await request.json() as { version?: number }; liveOpsVersion = Number(body.version ?? 7); return Response.json({ version: liveOpsVersion }); }
@@ -76,10 +93,10 @@ serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SS
       request.headers.get('x-sylphx-key') === fixturePublishable && !request.headers.has('authorization')) {
     const body = await request.json();
     const event = body.events?.[0];
-    if (body.consent === 'granted' && ['checkout_started', 'purchase'].includes(event?.event_name)) {
+    if (body.consent === 'granted' && ['checkout_started', 'checkout_failed', 'purchase'].includes(event?.event_name)) {
       const rows = checkoutBatches.get(event.event_id) ?? [];
       checkoutBatches.set(event.event_id, [...rows, event]);
-      if (event.event_name === 'purchase') return new Response(null, {status:204});
+      if (event.event_name !== 'checkout_started') return new Response(null, {status:204});
       await Bun.sleep(500);
     }
     return new Response(null, {status:503, headers:{'Access-Control-Allow-Origin':'*'}});
@@ -117,10 +134,13 @@ serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SS
     const processor_session_id = 'cs_test_Fixture123';
     if (request.method === 'POST' && url.pathname === checkoutCollection && !url.search) {
       const data = await request.json();
-      const prefix = `anymd-${fixtureUser}-`;
+      const user = data.subject?.end_user;
+      const scenario = proCases.get(user);
+      scenario?.attempts.push(data);
+      const prefix = `anymd-${user}-`;
       const key = request.headers.get('idempotency-key');
       const intent = key?.startsWith(prefix) ? key.slice(prefix.length) : '';
-      if (data.subject?.end_user === fixtureUser && data.line_items?.[0]?.price === 'anymd_pro' &&
+      if ((user === fixtureUser || scenario) && data.line_items?.[0]?.price === 'anymd_pro' &&
           new URL(data.success_url).searchParams.get('session_id') === '{CHECKOUT_SESSION_ID}' && /^[a-f0-9]{64}$/.test(intent)) {
         checkoutMetadata.set(intent, data.metadata);
         // Keep parallel browser journeys isolated, including idempotent retries.
@@ -143,10 +163,25 @@ serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SS
     });
   }
   const presented = request.headers.get('authorization')?.slice('Bearer '.length) ?? '';
+  if (url.pathname === '/v1/client/token' && request.method === 'POST' && request.headers.get('x-sylphx-caller-key') === fixturePublishable) {
+    if (!activeSessions.has(presented)) return new Response(null, {status:401});
+    const access_token = `fixture.${randomBytes(18).toString('base64url')}.money`;
+    moneyTokens.set(access_token, presented);
+    return Response.json({access_token});
+  }
+  if (url.pathname === `/v1/money/${fixtureMoneyParent}/entitlement_grants:getMine` && request.method === 'GET' &&
+      url.searchParams.get('feature') === 'anymd_pro' && request.headers.get('x-sylphx-key') === ['sylphx', 'pk', 'test', 'fixture'].join('_')) {
+    const user = activeSessions.get(moneyTokens.get(presented) ?? '');
+    if (!user) return new Response(null, {status:401});
+    const scenario = proCases.get(user);
+    if (scenario) scenario.reads++;
+    if (scenario?.state === 'unavailable') return Response.json({code:'UNAVAILABLE'}, {status:503});
+    return Response.json({subject_id:scenario?.state === 'mismatch' ? fixtureUser : user, entitled:scenario?.state === 'owner'});
+  }
   if (url.pathname === '/v1/sessions/current' && request.headers.get('x-sylphx-caller-key') === fixturePublishable) {
     if (!activeSessions.has(presented)) return Response.json({code:'unauthorized'}, {status:401});
     return Response.json({ session: { principal: {
-      project_id: fixtureTenant, principal_id: fixtureUser, primary_email: 'test@example.invalid', state: 'active',
+      project_id: fixtureTenant, principal_id: activeSessions.get(presented), primary_email: 'test@example.invalid', state: 'active',
     } } });
   }
   if (request.method === 'POST' && url.pathname === '/v1/client/sign-out') {
@@ -160,7 +195,7 @@ serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SS
     if (!signup) return new Response(null, { status:401 });
     tickets.delete(ticket);
     const token = randomBytes(24).toString('base64url');
-    activeSessions.add(token);
+    activeSessions.set(token, fixtureUser);
     return Response.json({session:{token, expires_at:Math.floor(Date.now()/1000)+3600}, user:{id:fixtureUser, email_verified:true}, ...signup});
   }
   if (request.method === 'POST' && request.headers.get('authorization') === 'Bearer ' + fixturePublishable) {

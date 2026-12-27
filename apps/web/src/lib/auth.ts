@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { readAuthSessionCookie } from '@sylphx/auth';
 import { asText, HttpError } from './http';
 
@@ -72,6 +73,12 @@ export async function session(request: Request, config: Config) {
   if (!token) return null;
   const user = await verifySessionUser(config, request, token);
   return user ? { user, token } : null;
+}
+
+// Only a comparison value for detecting account changes between requests;
+// neither a credential nor an authority for the checkout subject.
+export function sessionRef(config: Config, active: {user: User; token: string}) {
+  return createHmac('sha256', config.sk).update(JSON.stringify(['anymd.account.v1', config.organization, active.user.id, active.token])).digest('hex');
 }
 
 export async function moneyAccessToken(request: Request, config: Config, token: string) {

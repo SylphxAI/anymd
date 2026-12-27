@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 // @ts-expect-error The Bun test loader is not part of the web app's Node types.
 import { mock } from 'bun:test';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import { consentKey } from './consent';
 
@@ -29,7 +29,7 @@ const optedIn = session + '; ' + consentKey + '=analytics';
 function request(data: Record<string, unknown> = {}, headers: Record<string, string> = {}) {
   return new Request(origin + '/api/anymd/checkout', {
     method:'POST', headers:{Origin:origin, Host:'localhost:3000', 'Content-Type':'application/json', Cookie:optedIn, ...headers},
-    body:JSON.stringify({currency:'USD', consent:true, checkoutIntent:intent, entrySurface:'pro', analyticsGranted:true, ...data}),
+    body:JSON.stringify({sessionRef:createHmac('sha256', settings.SYLPHX_AUTH_SECRET_KEY).update(JSON.stringify(['anymd.account.v1','0'.repeat(32),user,session.split('=')[1]])).digest('hex'), currency:'USD', consent:true, checkoutIntent:intent, entrySurface:'pro', analyticsGranted:true, ...data}),
   });
 }
 
@@ -61,6 +61,8 @@ test('only a Money refusal of an authorized checkout create sends an optional ch
     if (outgoing.url === authRead && outgoing.headers.get('authorization') === 'Bearer identity_org_session_fixture_legacy') {
       return Response.json({session:{principal:{project_id:settings.SYLPHX_AUTH_ORGANIZATION_ID, principal_id:user, state:'active'}}});
     }
+    if (outgoing.url === auth + '/v1/client/token') return Response.json({access_token:'fixture.access.jwt'});
+    if (outgoing.url === money + '/v1/money/' + parent + '/entitlement_grants:getMine?feature=anymd_pro') return Response.json({subject_id:user, entitled:false});
     if (outgoing.url === create && outgoing.method === 'POST' &&
         outgoing.headers.get('authorization') === 'Bearer ' + settings.ANYMD_MONEY_TEST_API_KEY) {
       assert.equal(outgoing.headers.get('idempotency-key'), `anymd-${user}-${intent}`);

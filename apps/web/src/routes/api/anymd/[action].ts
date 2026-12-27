@@ -1,5 +1,6 @@
 import type { APIEvent } from '@solidjs/start/server';
 import { resolveEffectiveConsent } from '@sylphx/sdk/signal';
+import { sessionRef } from '@/lib/auth';
 import { isCurrency, price, product } from '@/lib/catalog';
 import { knownEntrySurface } from '@/lib/entry-surface';
 import { consentText, consentVersion } from '@/lib/money-public.generated';
@@ -21,7 +22,7 @@ export async function GET({request, params}: APIEvent) {
     const active = await entitlement(ctx, jwt);
     // getMine returns the effective feature, not grant rows. Never imply access
     // from an order, a receipt query parameter or a locally inferred plan.
-    return json({plan:active ? 'Anymd Pro' : 'Free OSS', entitlementActive:active, features:active ? [product.key] : []});
+    return json({sessionRef:sessionRef(ctx.config, ctx), plan:active ? 'Anymd Pro' : 'Free OSS', entitlementActive:active, features:active ? [product.key] : []});
   } catch (err) { return failure(err); }
 }
 
@@ -63,6 +64,13 @@ export async function POST({request, params, locals}: APIEvent) {
       const {currency} = data;
       if (!isCurrency(currency) || data.consent !== true) throw new HttpError(400, 'invalid_request');
       const key = field(data,'checkoutIntent', /^[a-f0-9]{64}$/);
+      // Re-read Money even for a previously eligible page or a replay. Never
+      // attribute a checkout attempt to an ownership lookup or refusal.
+      if (data.sessionRef !== sessionRef(ctx.config, ctx)) throw new HttpError(409, 'session_changed');
+      let active;
+      try { active = await entitlement(ctx, await ctx.accessToken()); }
+      catch (err) { return json({code:'access_unavailable'}, err instanceof HttpError ? err.status : 502); }
+      if (active) throw new HttpError(409, 'already_pro');
       const keyForMoney = checkoutKey(request, ctx.money);
       const entrySurface = knownEntrySurface(data.entrySurface) ?? 'pricing';
       const cancel = new URLSearchParams({checkout:'cancelled', currency});

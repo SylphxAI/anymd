@@ -5,7 +5,7 @@ import { authRoute } from '@/lib/auth-route';
 import { localeFromPath, localizedPath, signInPath, signInReturnPath } from '@/lib/marketing-locale';
 import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js';
 
-export type Session = { authConfigured: boolean; user: { name: string | null; email: string | null } | null; methods?: { emailOtp: boolean; passkey: boolean } };
+export type Session = { authConfigured: boolean; user: { sessionRef: string; name: string | null; email: string | null } | null; methods?: { emailOtp: boolean; passkey: boolean } };
 
 export function useSession(includeProviders = false) {
   const route = useLocation();

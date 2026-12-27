@@ -167,7 +167,7 @@ test.describe.serial('LiveOps offer_v1 version parity across sign-in', () => {
     const eurIntent = randomBytes(32).toString('hex');
     const eurRes = await page.request.post(appOrigin + '/api/anymd/checkout', {
       headers: { Origin: appOrigin },
-      data: { currency: 'EUR', consent: true, analyticsGranted: true, checkoutIntent: eurIntent, entrySurface: 'pricing' },
+      data: { sessionRef:(await (await page.request.get(appOrigin + '/api/auth/session')).json()).user.sessionRef, currency: 'EUR', consent: true, analyticsGranted: true, checkoutIntent: eurIntent, entrySurface: 'pricing' },
     });
     expect(eurRes.ok()).toBe(true);
     const eurMeta = await (await page.request.get(authOrigin + '/test/checkout-metadata?intent=' + eurIntent)).json();
@@ -200,7 +200,7 @@ test.describe.serial('LiveOps offer_v1 version parity across sign-in', () => {
     const gpcIntent = randomBytes(32).toString('hex');
     const gpcCheckout = await gpcPage.request.post(appOrigin + '/api/anymd/checkout', {
       headers: { Origin: appOrigin, 'Sec-GPC': '1' },
-      data: { currency: 'USD', consent: true, analyticsGranted: true, adsGranted: true, checkoutIntent: gpcIntent, entrySurface: 'pricing', attribution: { gclid: 'Click_1' } },
+      data: { sessionRef:(await (await gpcPage.request.get(appOrigin + '/api/auth/session')).json()).user.sessionRef, currency: 'USD', consent: true, analyticsGranted: true, adsGranted: true, checkoutIntent: gpcIntent, entrySurface: 'pricing', attribution: { gclid: 'Click_1' } },
     });
     expect(gpcCheckout.ok()).toBe(true);
     expect(await (await gpcPage.request.get(authOrigin + '/test/checkout-metadata?intent=' + gpcIntent)).json()).toEqual({ entry_surface: 'pricing' });

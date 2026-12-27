@@ -39,9 +39,10 @@ export function Pricing(props: { title?: string }) {
       <article class="panel stack pro-plan">
         <div class="pro-plan-title"><span class="eyebrow">{t().proLabel}</span><h2>{t().pro}</h2></div>
         <div class="pro-buy">
-          <p class="pro-claim">{t().claim}{locale() === 'zh-TW' ? '' : ' '}<span>{t().claimPrice(formatPrice(proAmount(currency()), currency(), locales()))}</span></p>
-          <PdfQuoteEvidence locale={locale()} />
-          <Checkout currency={currency()} locales={locales()} locale={locale()} />
+          <Checkout currency={currency()} locales={locales()} locale={locale()}>
+            <p class="pro-claim">{t().claim}{locale() === 'zh-TW' ? '' : ' '}<span>{t().claimPrice(formatPrice(proAmount(currency()), currency(), locales()))}</span></p>
+            <PdfQuoteEvidence locale={locale()} />
+          </Checkout>
           <dl class="plan-diff">
             <div><dt>{t().free}</dt><dd>{t().diffFree}</dd></div>
             <div><dt>Pro</dt><dd>{t().diffPro}</dd></div>

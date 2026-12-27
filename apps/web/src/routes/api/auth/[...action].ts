@@ -1,6 +1,6 @@
 import { localeFromPath, signInPath } from '@/lib/marketing-locale';
 import type { APIEvent } from '@solidjs/start/server';
-import { authConfig, session } from '@/lib/auth';
+import { authConfig, session, sessionRef } from '@/lib/auth';
 import { entryOptions, handleAuth, noEntry } from '@/lib/auth-handler';
 import { authRoute } from '@/lib/auth-route';
 import { failure, json, redirect, safeNext } from '@/lib/http';
@@ -17,7 +17,7 @@ async function auth({request}: APIEvent) {
         authConfigured: Boolean(config),
         providers: entry?.providers ?? [],
         ...(entry && {methods:{emailOtp:entry.otp, passkey:entry.passkey}}),
-        user: active ? {name:active.user.name, email:active.user.email} : null,
+        user: active && config ? {sessionRef:sessionRef(config, active), name:active.user.name, email:active.user.email} : null,
       });
     }
     const social = request.method === 'GET' && [authRoute + '/google', authRoute + '/github'].includes(url.pathname);

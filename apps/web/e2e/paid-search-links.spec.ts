@@ -167,8 +167,6 @@ test('signed-in free dashboard upgrade and CLI docs retain campaign until reject
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), 'Requires loopback Auth fixture');
   const hits = await isolate(page);
   await context.addCookies([{name:'anymd_session', value:fixtureLegacySession, url:baseURL!}]);
-  // Use the loopback Auth session and stub only the read-only plan result.
-  await page.route('**/api/anymd/account', route => route.fulfill({json:{plan:'Free OSS'}}));
   await page.goto('/dashboard?' + landingCampaign);
   await expect(banner(page).getByRole('button', {name:'Reject optional'})).toBeEnabled();
   const upgrade = page.getByRole('link', {name:'Upgrade to Anymd Pro'});
