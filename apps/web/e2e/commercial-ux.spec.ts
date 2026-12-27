@@ -15,7 +15,7 @@ test('only anonymous landing HTML is shared across regions', async ({ request })
     expect(response.status()).toBe(200);
     expect(response.headers()['cache-control']).toBe('public, max-age=0, s-maxage=60');
     expect(response.headers()['set-cookie']).toBeUndefined();
-    expect(response.headers().vary.toLowerCase().split(/,\s*/).sort()).toEqual(['authorization', 'cookie', 'sec-gpc']);
+    expect(response.headers().vary).toBe('Cookie, Authorization, Sec-GPC');
   }
   const html = await eu.text();
   expect(await us.text()).toBe(html);

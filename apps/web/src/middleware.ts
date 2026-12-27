@@ -47,5 +47,8 @@ export default createMiddleware({ onRequest({ request, response }) {
     !policy.includes("'nonce-") &&
     headers.get('Vary')?.split(',').every(name => /^(Cookie|Authorization|Sec-GPC|Accept-Encoding)$/i.test(name.trim())) &&
     !headers.has('Set-Cookie') && !headers.has('Location') && !headers.has('X-Robots-Tag');
+  if (share && headers.get('Vary') === 'Sec-GPC, Cookie, Authorization') {
+    headers.set('Vary', 'Cookie, Authorization, Sec-GPC');
+  }
   headers.set('Cache-Control', share ? 'public, max-age=0, s-maxage=60' : 'private, no-store');
 } });
