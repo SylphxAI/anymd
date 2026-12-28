@@ -80,10 +80,10 @@ pub(in crate::html) fn finish_inline(inline: &str) -> String {
 pub(in crate::html) fn tidy(markdown: &str) -> String {
     let mut out = String::new();
     let mut blank = 0;
-    let mut fence: Option<String> = None;
+    let mut fence = None;
     for line in markdown.lines() {
         let trimmed_start = line.trim_start();
-        if let Some(open) = &fence {
+        if let Some(open) = fence {
             out.push_str(line);
             out.push('\n');
             if trimmed_start.trim_end() == open {
@@ -91,10 +91,9 @@ pub(in crate::html) fn tidy(markdown: &str) -> String {
             }
             continue;
         }
-        if trimmed_start.starts_with("```") {
-            let ticks: String = trimmed_start.chars().take_while(|c| *c == '`').collect();
-            fence = Some(ticks);
-        }
+        let info = trimmed_start.trim_start_matches('`');
+        let ticks = trimmed_start.len() - info.len();
+        fence = (ticks >= 3 && !info.contains('`')).then_some(&trimmed_start[..ticks]);
         let line = line.trim_end();
         if line.is_empty() {
             blank += 1;
