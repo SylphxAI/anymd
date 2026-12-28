@@ -66,7 +66,7 @@ for (const { name, host, forwarded, indexable } of cases) {
     expect.soft(robots.headers()['x-robots-tag'], '/robots.txt').toBe(expectedTag);
     expect.soft(robots.headers()['cache-control']).toContain('no-store');
     expect(await robots.text()).toBe(indexable
-      ? 'User-agent: *\nAllow: /\n\nSitemap: https://anymd.sylphx.com/sitemap.xml\n'
-      : 'User-agent: *\nDisallow: /\n');
+      ? 'User-Agent: *\nAllow: /\n\nSitemap: https://anymd.sylphx.com/sitemap.xml\n'
+      : 'User-Agent: *\nDisallow: /\n');
   });
 }
