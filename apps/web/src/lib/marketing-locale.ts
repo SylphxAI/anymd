@@ -1,3 +1,4 @@
+import { buildHreflangs } from '@sylphx/solid-web/locale';
 import { canonicalOrigin } from './app-origin';
 import { isCurrency } from './catalog';
 import { checkoutSurface } from './funnel';
@@ -29,10 +30,8 @@ export function pageLinks(path: string, locale: Locale) {
   const en = localizedPath(path, 'en');
   return {
     canonical: canonicalOrigin + localizedPath(en, locale),
-    alternates: [
-      ...(isTranslated(en) ? locales : ['en'] as const).map(lang => ({ lang, href: canonicalOrigin + localizedPath(en, lang) })),
-      { lang: 'x-default', href: canonicalOrigin + en },
-    ],
+    alternates: Object.entries(buildHreflangs(en, isTranslated(en) ? locales : ['en']))
+      .map(([lang, route]) => ({ lang, href: canonicalOrigin + route })),
   };
 }
 
