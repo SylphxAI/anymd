@@ -1,3 +1,4 @@
+#[derive(Default)]
 pub(super) struct Parsed {
     pub(super) node: Option<String>,
     pub(super) format: Option<String>,
@@ -28,26 +29,7 @@ pub(super) fn parse_lookup(arguments: &[String]) -> Result<Parsed, String> {
 }
 
 fn parse_options(arguments: &[String], lookup: bool) -> Result<Parsed, String> {
-    let mut parsed = Parsed {
-        node: None,
-        format: None,
-        inputs: Vec::new(),
-        pages: None,
-        output: None,
-        max_tokens: None,
-        cursor: None,
-        ocr: None,
-        transcript: false,
-        download_asr_model: false,
-        images: None,
-        revisions: None,
-        front_matter: false,
-        mode: None,
-        glob: None,
-        max: None,
-        case_sensitive: false,
-        whole_word: false,
-    };
+    let mut parsed = Parsed::default();
     let mut iter = arguments.iter().peekable();
     while let Some(argument) = iter.next() {
         if argument == "--" {
@@ -73,6 +55,23 @@ fn parse_options(arguments: &[String], lookup: bool) -> Result<Parsed, String> {
                     .into(),
             );
         }
+        if inline.is_some()
+            && matches!(
+                flag,
+                "--json"
+                    | "--no-ocr"
+                    | "--transcript"
+                    | "--front-matter"
+                    | "--case-sensitive"
+                    | "--whole-word"
+                    | "--download-asr-model"
+                    | "--download-whisper-model"
+            )
+        {
+            return Err(format!(
+                "{flag} is a presence switch and does not accept a value"
+            ));
+        }
         match flag {
             "--allow-dir" if lookup => {
                 // SourceAccessPolicy::from_process already incorporated these roots.
@@ -85,12 +84,15 @@ fn parse_options(arguments: &[String], lookup: bool) -> Result<Parsed, String> {
             }
             "-p" | "--pages" => parsed.pages = Some(value(flag)?),
             "-o" | "--output" => parsed.output = Some(value(flag)?),
-            "--max-tokens" => {
-                parsed.max_tokens = Some(
-                    value(flag)?
-                        .parse()
-                        .map_err(|_| "--max-tokens needs a number".to_string())?,
-                )
+            "--max-tokens" | "--max" => {
+                let n = value(flag)?
+                    .parse()
+                    .map_err(|_| format!("{flag} needs a number"))?;
+                if flag == "--max" {
+                    parsed.max = Some(n);
+                } else {
+                    parsed.max_tokens = Some(n);
+                }
             }
             "--node" => parsed.node = Some(value(flag)?),
             "--format" => parsed.format = Some(value(flag)?),
@@ -115,11 +117,6 @@ fn parse_options(arguments: &[String], lookup: bool) -> Result<Parsed, String> {
             "--no-ocr" => parsed.ocr = Some(crate::ocr_vlm::OcrSelection::Enabled(false)),
             "--transcript" => parsed.transcript = true,
             "--download-asr-model" | "--download-whisper-model" => {
-                if inline.is_some() {
-                    return Err(format!(
-                        "{flag} is a presence switch and does not accept a value"
-                    ));
-                }
                 parsed.download_asr_model = true;
             }
             "--images" => {
@@ -139,13 +136,6 @@ fn parse_options(arguments: &[String], lookup: bool) -> Result<Parsed, String> {
             "--front-matter" => parsed.front_matter = true,
             "--mode" => parsed.mode = Some(value(flag)?),
             "--glob" => parsed.glob = Some(value(flag)?),
-            "--max" => {
-                parsed.max = Some(
-                    value(flag)?
-                        .parse()
-                        .map_err(|_| "--max needs a number".to_string())?,
-                )
-            }
             "-i" | "--case-sensitive" => parsed.case_sensitive = true,
             "-w" | "--whole-word" => parsed.whole_word = true,
             flag if flag.starts_with("--allow-dir") => {}
