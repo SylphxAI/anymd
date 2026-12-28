@@ -56,12 +56,18 @@ Add to `.vscode/mcp.json`:
 
 ### HTTP transport
 
+Prefer stdio for a local agent. If your client requires HTTP, configure a
+fresh server-specific `MCP_API_KEY` through your environment manager before
+starting the server. This is not a Sylphx API key.
+
 ```bash
-MCP_TRANSPORT=http MCP_API_KEY=your-secret npx -y @sylphx/anymd
+MCP_API_KEY="${MCP_API_KEY:?Set MCP_API_KEY for the local MCP server}" \
+  MCP_TRANSPORT=http MCP_HTTP_HOST=127.0.0.1 npx -y @sylphx/anymd
 ```
 
-Then connect an MCP client to `http://127.0.0.1:8080/mcp` with the header
-`X-API-Key: your-secret`. `MCP_HTTP_PORT` changes the port.
+Connect the client to `http://127.0.0.1:8080/mcp` and configure its
+`X-API-Key` header from the same secret outside version control.
+`MCP_HTTP_PORT` changes the port.
 
 ## Agent workflows
 
