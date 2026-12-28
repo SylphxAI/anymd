@@ -8,7 +8,7 @@ pub fn headings(markdown: &str) -> Vec<(usize, String, usize)> {
     for line in markdown.split_inclusive('\n') {
         let text = line.trim_end();
         let trimmed = text.trim_start();
-        let indent = text.len() - trimmed.len();
+        let block = text.len() - trimmed.len() <= 3 && !text.starts_with('\t');
         let first = trimmed.chars().next().unwrap_or(' ');
         let run = trimmed.chars().take_while(|&c| c == first).count();
         if fence.is_none() && (comment || trimmed.starts_with("<!--")) {
@@ -17,16 +17,16 @@ pub fn headings(markdown: &str) -> Vec<(usize, String, usize)> {
             offset += line.len();
             continue;
         }
-        if indent <= 3 && matches!(first, '`' | '~') && run >= 3 {
+        if block && matches!(first, '`' | '~') && run >= 3 {
             if let Some((ch, length)) = fence {
                 if first == ch && run >= length && trimmed[run..].trim().is_empty() {
                     fence = None;
                 }
-            } else {
+            } else if first != '`' || !trimmed[run..].contains('`') {
                 fence = Some((first, run));
             }
             previous = None;
-        } else if fence.is_none() && indent <= 3 && !text.starts_with('\t') {
+        } else if fence.is_none() && block {
             if first == '#'
                 && run <= 6
                 && (trimmed.len() == run || trimmed.as_bytes()[run].is_ascii_whitespace())
