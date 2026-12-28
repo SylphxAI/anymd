@@ -50,3 +50,12 @@ test('recognizes only safe inline formatting; external images, links and HTML ar
     { kind: 'text', text: ' then ' }, { kind: 'text', text: '*' },
   ]);
 });
+
+test('removes only opening fence indentation, also when closed by EOF', () => {
+  for (const fence of ['```', '~~~']) {
+    for (const end of ['', `\n${fence}`]) {
+      const markdown = `  ${fence}text\n  水質\n    nested\n less\nplain${end}`;
+      assert.deepEqual(parseMarkdown(markdown).blocks, [{ kind: 'code', text: '水質\n  nested\nless\nplain' }]);
+    }
+  }
+});
