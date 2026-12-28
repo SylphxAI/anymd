@@ -70,8 +70,17 @@ fn parses_read_and_search_options() {
 }
 
 #[test]
-fn download_presence_switches_reject_inline_values() {
-    for flag in ["--download-asr-model", "--download-whisper-model"] {
+fn presence_switches_reject_inline_values() {
+    for flag in [
+        "--download-asr-model",
+        "--download-whisper-model",
+        "--json",
+        "--no-ocr",
+        "--transcript",
+        "--front-matter",
+        "--case-sensitive",
+        "--whole-word",
+    ] {
         for value in ["false", "true", "invalid", "", "0", "1"] {
             assert!(parse(&args(&["talk.mp4", &format!("{flag}={value}")])).is_err());
         }
