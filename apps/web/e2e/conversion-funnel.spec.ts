@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test as publicTest } from '@playwright/test';
 import { test } from './fixture-test';
 
 const seoPaths = [
@@ -15,29 +15,31 @@ async function expectNoOverflow(page: import('@playwright/test').Page) {
 
 // Use the sitemap as the crawl surface, and independently require the launch
 // pages so removing a broken page from the sitemap cannot make the test pass.
-test('public pages have no escaped HTML and SEO pages link directly to pricing', async ({ page, request }) => {
-  test.setTimeout(75_000);
+// OAuth routing disables the browser HTTP cache; this crawl only reads public pages.
+publicTest('public pages have no escaped HTML and SEO pages link directly to pricing', async ({ page, request }) => {
+  publicTest.setTimeout(75_000);
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.status()).toBe(200);
   const paths = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => new URL(url).pathname);
   expect(paths).toEqual(expect.arrayContaining(['/docs', '/tasks', ...seoPaths, ...taskPaths]));
 
   for (const path of paths) {
-    await test.step(path, async () => {
+    await publicTest.step(path, async () => {
       const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
       expect(response?.status()).toBe(200);
       const main = page.getByRole('main');
       await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
-      expect(await main.innerText()).not.toMatch(/<\/?(?:a|p|details|summary)(?:\s|>)/i);
+      // Capture both checks from one DOM snapshot, avoiding repeated browser round trips.
+      const { text, prose } = await main.evaluate(root => {
+        const articles = root.querySelectorAll('article.prose');
+        if (articles.length > 1) throw new Error('Expected at most one prose article');
+        const copy = articles[0]?.cloneNode(true) as HTMLElement | undefined;
+        copy?.querySelectorAll('code, pre').forEach(example => example.remove());
+        return { text: (root as HTMLElement).innerText, prose: copy?.textContent };
+      });
+      expect(text).not.toMatch(/<\/?(?:a|p|details|summary)(?:\s|>)/i);
+      if (prose !== undefined) expect(prose).not.toMatch(/<(?:!--|\/?[a-z][\w-]*(?=[\s/>]))/i);
       const article = main.locator('article.prose');
-      if (await article.count()) {
-        const prose = await article.evaluate(el => {
-          const copy = el.cloneNode(true) as HTMLElement;
-          copy.querySelectorAll('code, pre').forEach(example => example.remove());
-          return copy.textContent;
-        });
-        expect(prose).not.toMatch(/<(?:!--|\/?[a-z][\w-]*(?=[\s/>]))/i);
-      }
       if (path === '/vs/docling') await expect(article.locator('code').getByText('<!-- page N -->', { exact: true }).first()).toBeVisible();
       if (seoPaths.includes(path)) {
         const cta = main.locator('a.button-primary[href^="/pricing?entry_surface=seo_"]').first();
