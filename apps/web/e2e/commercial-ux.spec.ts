@@ -29,7 +29,21 @@ test('only anonymous landing HTML is shared across regions', async ({ request })
   const hash = createHash('sha256').update(inline[0][2]).digest('base64');
   expect(policy.match(/script-src [^;]+/)?.[0]).toContain("'sha256-" + hash + "'");
 
-  const variants: Record<string, string>[] = [{ Cookie: 'probe=1' }, { Authorization: 'Bearer probe' }, { 'Proxy-Authorization': 'Basic probe' }, { 'Sec-GPC': '1' }, {}];
+  const Cookie = 'anymd.cookie-settings.v1=reject';
+  const privacy: Record<string, string>[] = [{ Cookie }, { 'Sec-GPC': '1' }, { Cookie, 'Sec-GPC': '1' }];
+  for (const headers of privacy) {
+    const response = await request.get('/', { headers: { Host, ...headers } });
+    expect(response.headers()['cache-control']).toBe('private, no-store');
+    expect(await response.text()).toBe(html);
+    expect(response.headers()['content-security-policy']).toBe(policy);
+    const config = await request.get('/api/analytics/config', { headers: { Host, 'CF-IPCountry':'FR', ...headers } });
+    expect(config.headers()['cache-control']).toBe('private, no-store');
+    expect(await config.json()).toEqual({ gpc: !!headers['Sec-GPC'], rejected: !!headers.Cookie, region:'FR' });
+  }
+  const privatePage = await request.get('/privacy', { headers: { Host } });
+  expect(privatePage.status()).toBe(200);
+  expect(privatePage.headers()['cache-control']).toBe('private, no-store');
+  const variants: Record<string, string>[] = [{ Authorization: 'Bearer probe' }, { 'Proxy-Authorization': 'Basic probe' }, {}];
   const nonces = new Set<string>();
   for (const headers of variants) {
     const response = await request.get(Object.keys(headers).length ? '/' : '/?utm_source=test', { headers: { Host, ...headers } });
@@ -38,7 +52,6 @@ test('only anonymous landing HTML is shared across regions', async ({ request })
     expect(nonce).toBeTruthy();
     expect(await response.text()).toContain('nonce=' + JSON.stringify(nonce));
     nonces.add(nonce!);
-    if (headers['Sec-GPC']) expect(await response.text()).toContain('data-signal-gpc=');
   }
   expect(nonces.size).toBe(variants.length);
   for (const path of ['/obs.js', '/studio-worker.js', '/wasm/anymd_wasm.js']) {

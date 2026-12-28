@@ -13,8 +13,6 @@ import { guideAliasTarget } from './lib/doc-paths';
 export default createMiddleware({ onRequest({ request, response }) {
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('X-Frame-Options', 'DENY');
-  // SSR carries Sec-GPC into the browser even when the navigator API is absent.
-  response.headers.append('Vary', 'Sec-GPC');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (!isCanonicalHost(request.headers)) response.headers.set('X-Robots-Tag', noindexTag);
   // Keep auth and payment proof URLs out of outbound referrers.
@@ -39,7 +37,10 @@ export default createMiddleware({ onRequest({ request, response }) {
   }
   if (isSignInPath(path) || ['/cli-auth', '/pro/thanks'].includes(path)) response.headers.set('Cache-Control', 'private, no-store');
 }, onBeforeResponse({ request, response }, { body }) {
-  if (new URL(request.url).pathname !== '/') return;
+  if (new URL(request.url).pathname !== "/") {
+    if (response.headers.get("Content-Type")?.startsWith("text/html")) response.headers.set("Cache-Control", "private, no-store");
+    return;
+  }
   const { headers, status } = response;
   applyDocumentCache(request, { headers, status: status ?? 200 }, body, {
     publicPaths, scriptHash: hydrationHash, sharedSeconds: import.meta.env.PROD ? 60 : 0,
