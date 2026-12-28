@@ -15,7 +15,7 @@ test('only anonymous landing HTML is shared across regions', async ({ request })
     expect(response.status()).toBe(200);
     expect(response.headers()['cache-control']).toBe('public, max-age=0, s-maxage=60');
     expect(response.headers()['set-cookie']).toBeUndefined();
-    expect(response.headers().vary.toLowerCase().split(/,\s*/).sort()).toEqual(['authorization', 'cookie', 'sec-gpc']);
+    expect(response.headers().vary.toLowerCase().split(/,\s*/).sort()).toEqual(['authorization', 'cookie', 'proxy-authorization', 'sec-gpc']);
   }
   const html = await eu.text();
   expect(await us.text()).toBe(html);
@@ -29,7 +29,7 @@ test('only anonymous landing HTML is shared across regions', async ({ request })
   const hash = createHash('sha256').update(inline[0][2]).digest('base64');
   expect(policy.match(/script-src [^;]+/)?.[0]).toContain("'sha256-" + hash + "'");
 
-  const variants: Record<string, string>[] = [{ Cookie: 'probe=1' }, { Authorization: 'Bearer probe' }, { 'Sec-GPC': '1' }, {}];
+  const variants: Record<string, string>[] = [{ Cookie: 'probe=1' }, { Authorization: 'Bearer probe' }, { 'Proxy-Authorization': 'Basic probe' }, { 'Sec-GPC': '1' }, {}];
   const nonces = new Set<string>();
   for (const headers of variants) {
     const response = await request.get(Object.keys(headers).length ? '/' : '/?utm_source=test', { headers: { Host, ...headers } });

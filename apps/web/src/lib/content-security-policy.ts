@@ -18,10 +18,10 @@ function httpsOrigin(value: string | undefined) {
 }
 
 // Exact Solid hydration bootstrap, not a hash of arbitrary rendered HTML.
-const hydration = "'sha256-VmEf2BGdqVUwcvyhTyarJo/bY7DNqS2+T2sz4IO/kbw='";
+export const hydrationHash = "sha256-VmEf2BGdqVUwcvyhTyarJo/bY7DNqS2+T2sz4IO/kbw=";
 
 export function contentSecurityPolicy(nonce: string | undefined) {
-  const script = nonce ? "'nonce-" + nonce + "'" : hydration;
+  const script = nonce ? "'nonce-" + nonce + "'" : `'${hydrationHash}'`;
   const auth = httpsOrigin(process.env.SYLPHX_AUTH_URL);
   const money = httpsOrigin(process.env.ANYMD_MONEY_TEST_URL);
   const signal = signalConfig();
