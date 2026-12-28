@@ -236,7 +236,7 @@ dependencies = [
 
 [[package]]
 name = "anymd-oar-ocr-vl"
-version = "0.9.5"
+version = "0.9.6"
 dependencies = [
  "candle-core",
  "candle-flash-attn",
