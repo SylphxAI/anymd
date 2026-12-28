@@ -1,5 +1,7 @@
 import { gpcDiscovery } from '@sylphx/solid-web/consent';
-import { anonymousHome } from './lib/anonymous-home';
+import { applyDocumentCache } from '@sylphx/solid-web/http';
+import { hydrationHash } from './lib/content-security-policy';
+import { publicPaths } from './lib/anonymous-home';
 import { createMiddleware } from '@solidjs/start/middleware';
 import { proPricingTarget } from './lib/funnel';
 import { isCanonicalHost, noindexTag } from './lib/indexing';
@@ -39,16 +41,7 @@ export default createMiddleware({ onRequest({ request, response }) {
 }, onBeforeResponse({ request, response }, { body }) {
   if (new URL(request.url).pathname !== '/') return;
   const { headers, status } = response;
-  headers.append('Vary', 'Cookie');
-  headers.append('Vary', 'Authorization');
-  if (headers.has('Cache-Control')) return;
-  const policy = headers.get('Content-Security-Policy');
-  // Decide after SSR, never sharing a cookie, a redirect or an error document.
-  const share = import.meta.env.PROD && anonymousHome(request) && (status ?? 200) === 200 &&
-    typeof body === 'string' && headers.get('Content-Type')?.startsWith('text/html') &&
-    policy?.includes("'sha256-") &&
-    !policy.includes("'nonce-") &&
-    headers.get('Vary')?.split(',').every(name => /^(Cookie|Authorization|Sec-GPC|Accept-Encoding)$/i.test(name.trim())) &&
-    !headers.has('Set-Cookie') && !headers.has('Location') && !headers.has('X-Robots-Tag');
-  headers.set('Cache-Control', share ? 'public, max-age=0, s-maxage=60' : 'private, no-store');
+  applyDocumentCache(request, { headers, status: status ?? 200 }, body, {
+    publicPaths, scriptHash: hydrationHash, sharedSeconds: import.meta.env.PROD ? 60 : 0,
+  });
 } });

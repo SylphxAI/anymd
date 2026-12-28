@@ -116,8 +116,12 @@ for (const fixture of [
 }
 
 test('the sample nav is absent from legal, security and noindex pages', async ({ page }) => {
-  for (const path of ['/privacy', '/legal/terms', '/security/remote-url-policy', '/docs/security', '/docs/pro-licence-testing']) {
-    expect((await page.goto(path))?.status(), path).toBe(200);
+  for (const [path, status] of [
+    ['/privacy', 200], ['/legal/terms', 200], ['/security/remote-url-policy', 200],
+    ['/security/advisories', 200], ['/docs/pro-licence-testing', 200],
+    ['/docs/security', 404], // Retired guide; never show sample CTAs on the missing page.
+  ] as const) {
+    expect((await page.goto(path))?.status(), path).toBe(status);
     await expect(page.getByRole('region', { name: 'Try a file of your own' })).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Try a sample' })).toHaveCount(0);
   }
