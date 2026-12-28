@@ -112,9 +112,7 @@ fn resolve_url(href: &str, ctx: &Ctx<'_>) -> Option<String> {
 }
 
 fn markdown_url(url: &str) -> String {
-    let opens = url.matches('(').count();
-    let closes = url.matches(')').count();
-    if url.contains([' ', '<', '>']) || opens != closes {
+    if url.contains([' ', '<', '>']) || !balanced(url, '(', ')') {
         format!(
             "<{}>",
             url.replace(' ', "%20")
@@ -128,22 +126,24 @@ fn markdown_url(url: &str) -> String {
 
 /// Link text only needs escaping when its brackets are unbalanced.
 fn bracket_safe(text: &str) -> String {
-    let mut depth: i32 = 0;
-    for c in text.chars() {
-        match c {
-            '[' => depth += 1,
-            ']' => depth -= 1,
-            _ => {}
-        }
-        if depth < 0 {
-            break;
-        }
-    }
-    if depth == 0 {
+    if balanced(text, '[', ']') {
         text.to_string()
     } else {
         text.replace('[', "\\[").replace(']', "\\]")
     }
+}
+
+fn balanced(text: &str, open: char, close: char) -> bool {
+    let mut depth = 0usize;
+    for c in text.chars() {
+        match c {
+            c if c == open => depth += 1,
+            c if c == close && depth == 0 => return false,
+            c if c == close => depth -= 1,
+            _ => {}
+        }
+    }
+    depth == 0
 }
 
 /// Drop tracking parameters (`utm_*`, `fbclid`, `gclid`) that only cost tokens.
