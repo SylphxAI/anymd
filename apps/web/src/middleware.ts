@@ -1,3 +1,4 @@
+import { gpcWellKnownJson } from '@sylphx/solid-web/consent';
 import { anonymousHome } from './lib/anonymous-home';
 import { createMiddleware } from '@solidjs/start/middleware';
 import { proPricingTarget } from './lib/funnel';
@@ -17,6 +18,8 @@ export default createMiddleware({ onRequest({ request, response }) {
   // Keep auth and payment proof URLs out of outbound referrers.
   const url = new URL(request.url);
   if (request.method === 'GET' || request.method === 'HEAD') {
+    if (url.pathname === '/.well-known/gpc.json') return new Response(request.method === 'HEAD' ? null :
+      JSON.stringify(gpcWellKnownJson('2026-12-28')), { headers: { 'Content-Type': 'application/json' } });
     if (/^\/terms\/?$/.test(url.pathname)) return new Response(null, { status: 308, headers: { Location: '/legal/terms' } });
     if (/^\/pro\/?$/.test(url.pathname)) return new Response(null, { status: 308, headers: { Location: proPricingTarget(url.search) } });
     const legacy = legacyRedirect(url);
