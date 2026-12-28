@@ -17,9 +17,9 @@ Usage:
   anymd mcp [--allow-dir=<path>]...   Run the MCP server on stdio
                                       (also the default when stdin is piped and no file is given)
   anymd login                         Sign in and sync your offline Pro licence
-  anymd setup [--dry-run] [--remove]  Add anymd to the MCP clients on this machine
-                                      (Claude Code, Codex, Cursor, VS Code, Claude Desktop,
-                                      Windsurf, Gemini CLI); --remove undoes it
+  anymd setup [--client <id,...>] [--dry-run] [--remove]
+                                      Register with detected MCP clients or the selected list
+  anymd setup ocr                     Install the local OCR engine and models
   anymd pro status | buy | activate <token> Show, buy or activate an anymd Pro licence (", env!("ANYMD_PRO_SHORT_PRICE"), " once)
   anymd doctor                        Print version and optional tool availability
   anymd version                       Print the version

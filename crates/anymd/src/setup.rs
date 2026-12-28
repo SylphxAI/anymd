@@ -75,7 +75,7 @@ fn split_clients(list: &str) -> Vec<String> {
 
 fn usage_error(message: &str) -> i32 {
     eprintln!(
-        "anymd setup: {message}\nUsage: anymd setup [--dry-run] [--remove] [--client=<id,...>]"
+        "anymd setup: {message}\nUsage: anymd setup [--dry-run] [--remove] [--client=<id,...>]\n       anymd setup ocr"
     );
     2
 }
