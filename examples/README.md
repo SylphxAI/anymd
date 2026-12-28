@@ -56,14 +56,11 @@ Add to `.vscode/mcp.json`:
 
 ### HTTP transport
 
-Prefer stdio for a local agent. If your client requires HTTP, configure a
-fresh server-specific `MCP_API_KEY` through your environment manager before
-starting the server. This is not a Sylphx API key.
-
-```bash
-MCP_API_KEY="${MCP_API_KEY:?Set MCP_API_KEY for the local MCP server}" \
-  MCP_TRANSPORT=http MCP_HTTP_HOST=127.0.0.1 npx -y @sylphx/anymd
-```
+Use the stdio setup above unless your client requires HTTP. For a local HTTP
+server, set `MCP_TRANSPORT` to `http` and `MCP_HTTP_HOST` to `127.0.0.1` in
+the server environment. Configure a fresh `MCP_API_KEY` through your secret
+manager before launching `npx -y @sylphx/anymd`. This is a local server
+credential, not a Sylphx API key.
 
 Connect the client to `http://127.0.0.1:8080/mcp` and configure its
 `X-API-Key` header from the same secret outside version control.
