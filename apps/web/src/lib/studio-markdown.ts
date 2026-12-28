@@ -91,7 +91,13 @@ export function parseMarkdown(markdown: string) {
       };
       const start = i;
       while (i < lines.length && !closes(lines[i])) i++;
-      blocks.push({ kind: 'code', text: lines.slice(start, i).join('\n') });
+      const indent = fence[0].length - fence[1].length;
+      const code = lines.slice(start, i);
+      if (indent) {
+        const prefix = new RegExp(`^ {0,${indent}}`);
+        for (let j = 0; j < code.length; j++) code[j] = code[j].replace(prefix, '');
+      }
+      blocks.push({ kind: 'code', text: code.join('\n') });
       i++;
       continue;
     }
