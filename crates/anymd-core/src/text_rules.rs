@@ -40,16 +40,15 @@ pub fn estimate_tokens(text: &str) -> usize {
 /// as a nested key, a flow collection, an anchor or a comment.
 pub fn yaml_value(value: &str) -> String {
     let single_line = value.replace(['\r', '\n'], " ");
-    let needs_quotes = single_line.contains(": ")
-        || single_line.starts_with([
-            '"', '\'', '[', '{', '#', '&', '*', '!', '|', '>', '%', '@', '`', '-', '?',
-        ])
+    let needs_quotes = single_line.starts_with(|c: char| "\"'[{}]#&*!|>%@`-?".contains(c))
+        || single_line.contains(": ")
+        || single_line.contains(" #")
+        || single_line.contains('\t')
         || single_line.ends_with(':');
     if needs_quotes {
-        serde_json::to_string(&single_line).unwrap_or(single_line)
-    } else {
-        single_line
+        return serde_json::to_string(&single_line).unwrap_or(single_line);
     }
+    single_line
 }
 
 #[cfg(test)]
@@ -77,6 +76,7 @@ mod tests {
     #[test]
     fn a_front_matter_scalar_is_one_line_and_quoted_only_when_yaml_needs_it() {
         assert_eq!(yaml_value("plain"), "plain");
+        assert_eq!(yaml_value("Issue #42"), "\"Issue #42\"");
         assert_eq!(yaml_value("has: colon"), "\"has: colon\"");
         assert_eq!(yaml_value("- dash"), "\"- dash\"");
         assert_eq!(yaml_value("trailing:"), "\"trailing:\"");
