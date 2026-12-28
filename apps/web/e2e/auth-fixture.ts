@@ -22,7 +22,7 @@ const legacySession = fixtureLegacySession;
 activeSessions.add(legacySession);
 const flow = randomBytes(32).toString('base64url');
 const challenges = new Map<string, string>();
-const checkoutMetadata = new Map<string, unknown>();
+const checkouts = new Map<string, Record<string, unknown>>();
 const bindings = new Map<string, unknown[]>();
 const checkoutBatches = new Map<string, unknown[]>();
 const fixtureUser = 'usr_fixture001';
@@ -84,7 +84,10 @@ serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SS
     }
     return new Response(null, {status:503, headers:{'Access-Control-Allow-Origin':'*'}});
   }
-  if (url.pathname === '/test/checkout-metadata') return Response.json(checkoutMetadata.get(url.searchParams.get('intent') ?? '') ?? null);
+  if (url.pathname === '/test/checkout-metadata' || url.pathname === '/test/checkout') {
+    const checkout = checkouts.get(url.searchParams.get('intent') ?? '');
+    return Response.json((url.pathname === '/test/checkout' ? checkout : checkout?.metadata) ?? null);
+  }
   if (url.pathname === '/v1/client/oauth/google/start' && url.searchParams.get('session_mode') === 'server' &&
       request.headers.get('authorization') === 'Bearer ' + fixturePublishable) {
     const callback = new URL(url.searchParams.get('redirect_url')!);
@@ -122,7 +125,7 @@ serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SS
       const intent = key?.startsWith(prefix) ? key.slice(prefix.length) : '';
       if (data.subject?.end_user === fixtureUser && data.line_items?.[0]?.price === 'anymd_pro' &&
           new URL(data.success_url).searchParams.get('session_id') === '{CHECKOUT_SESSION_ID}' && /^[a-f0-9]{64}$/.test(intent)) {
-        checkoutMetadata.set(intent, data.metadata);
+        checkouts.set(intent, data);
         // Keep parallel browser journeys isolated, including idempotent retries.
         const sessionName = checkoutCollection.slice(4) + '/chk-' + intent.slice(8, 32);
         return Response.json({name:sessionName, processor_session_id, url:'https://checkout.stripe.com/c/pay/' + processor_session_id});

@@ -58,7 +58,7 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
   const [notice, setNotice] = createSignal('');
   const [offerState, setOfferState] = createSignal<{ variant: string; version: number | null }>({ variant: 'control', version: null });
   const priceLabel = (code: Currency) => formatPrice(proAmount(code), code, props.locales);
-  createEffect(on([() => props.currency, entrySurface], () => {
+  createEffect(on([() => props.currency, () => props.locale, entrySurface], () => {
     intent = undefined;
     setConsent(false);
   }, {defer:true}));
@@ -108,7 +108,7 @@ export function Checkout(props: { currency: Currency; locales: readonly string[]
           const checkout = intent ??= {key:checkoutIntent(), entrySurface:entrySurface()};
           const code = props.currency;
           const result = await request('checkout', {
-            currency:code, consent:consent(), checkoutIntent:checkout.key,
+            currency:code, locale:props.locale, consent:consent(), checkoutIntent:checkout.key,
             entrySurface:checkout.entrySurface, analyticsGranted:analytics.analyticsAllowed(),
             adsGranted:analytics.adsAllowed(), attribution:analytics.checkoutTouch(),
           });

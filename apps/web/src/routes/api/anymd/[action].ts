@@ -1,6 +1,7 @@
 import type { APIEvent } from '@solidjs/start/server';
 import { resolveEffectiveConsent } from '@sylphx/sdk/signal';
 import { isCurrency, price, product } from '@/lib/catalog';
+import { localizedPath, locales } from '@/lib/marketing-locale';
 import { knownEntrySurface } from '@/lib/entry-surface';
 import { consentText, consentVersion } from '@/lib/money-public.generated';
 import { reportCheckoutFailed } from '@/lib/checkout-failure-signal';
@@ -65,6 +66,7 @@ export async function POST({request, params, locals}: APIEvent) {
       const key = field(data,'checkoutIntent', /^[a-f0-9]{64}$/);
       const keyForMoney = checkoutKey(request, ctx.money);
       const entrySurface = knownEntrySurface(data.entrySurface) ?? 'pricing';
+      const locale = locales.find(lang => lang === data.locale) ?? 'en';
       const cancel = new URLSearchParams({checkout:'cancelled', currency});
       if (entrySurface !== 'pricing') cancel.set('entry_surface', entrySurface);
       const analyticsAllowed = checkoutAnalyticsAllowed(request, data.analyticsGranted);
@@ -75,7 +77,7 @@ export async function POST({request, params, locals}: APIEvent) {
         subject, line_items:[{price:price.key, quantity:1}], currency_code:currency,
         metadata:{entry_surface:entrySurface, ...liveOpsMetadata(pinnedLiveOps ? { ...(locals as object), servedLiveOps: pinnedLiveOps } : locals, analyticsAllowed)},
         success_url:`${origin}/pro/thanks?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url:`${origin}/pricing?${cancel}`,
+        cancel_url:`${origin}${localizedPath('/pricing', locale)}?${cancel}`,
         consent_collection:{terms_required:true, terms_text:consentText, terms_version:consentVersion},
       }, undefined, `anymd-${ctx.user.id}-${key}`, true).catch((error: unknown) => {
         void reportCheckoutFailed(request, data.analyticsGranted, key, entrySurface, error);
