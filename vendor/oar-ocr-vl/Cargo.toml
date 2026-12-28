@@ -43,13 +43,11 @@ cuda = [
     "candle-core/cuda",
     "dep:candle-flash-attn",
     "candle-nn/cuda",
-    "candle-transformers/cuda",
 ]
 default = []
 metal = [
     "candle-core/metal",
     "candle-nn/metal",
-    "candle-transformers/metal",
 ]
 
 [lib]
@@ -64,9 +62,6 @@ version = "0.11.1"
 optional = true
 
 [dependencies.candle-nn]
-version = "0.11.1"
-
-[dependencies.candle-transformers]
 version = "0.11.1"
 
 [dependencies.half]
