@@ -55,6 +55,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: SylphxAI/.github/.github/actions/rust-freeze@main
+        if: steps.tree.outputs.short-circuit != 'true'
+        with:
+          baseline: 68e4957395e163f6280a685dd6cd33212ff0ba1e
 
       - id: range
         if: steps.tree.outputs.short-circuit != 'true'
