@@ -27,8 +27,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Generate the pinned synthetic corpus
         run: |
-          find /usr/share/fonts -name 'NotoSansCJK-Regular.ttc' -print -quit | grep -q . || { echo 'error: preinstalled NotoSansCJK-Regular.ttc (fonts-noto-cjk) required on runner image' >&2; exit 1; }
-          (test -f /usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf || test -f /usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf) || { echo 'error: preinstalled Liberation/DejaVu serif font required on runner image' >&2; exit 1; }
+          if ! find /usr/share/fonts -name 'NotoSansCJK-Regular.ttc' -print -quit | grep -q . \
+            || { [ ! -f /usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf ] && [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf ]; }; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq fonts-noto-cjk fonts-liberation
+          fi
           pip install pillow==13.0.0 numpy==2.5.5
           python3 crates/anymd-ocr-vlm/bench/test_measure.py
           python3 crates/anymd-ocr-vlm/bench/make_pages.py pages
@@ -113,7 +116,10 @@ jobs:
       - name: Plain CLI still runs on pre-FP16 ARM hardware
         if: matrix.target == 'aarch64-unknown-linux-gnu'
         run: |
-          command -v qemu-aarch64 >/dev/null 2>&1 || { echo 'error: preinstalled qemu-aarch64 (qemu-user) required on runner image' >&2; exit 1; }
+          if ! command -v qemu-aarch64 >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq qemu-user
+          fi
           qemu-aarch64 -cpu cortex-a72 target/aarch64-unknown-linux-gnu/release/anymd version
           qemu-aarch64 -cpu cortex-a72 target/aarch64-unknown-linux-gnu/release/anymd test/fixtures/sample.pdf --no-ocr > sample.md
           grep -q '<!-- page 1 -->' sample.md

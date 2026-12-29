@@ -82,9 +82,11 @@ jobs:
 
       - run: pip install pyarrow
 
-      - name: Verify preinstalled ffmpeg (resamples every clip to 16 kHz mono)
+      - name: Ensure ffmpeg (resamples every clip to 16 kHz mono)
         run: |
-          command -v ffmpeg >/dev/null 2>&1 || { echo 'error: preinstalled ffmpeg required on runner image' >&2; exit 1; }
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
 
       - name: Fetch the pinned sample
         run: python3 bench-asr/fetch_data.py "${{ matrix.dataset }}" "$RUNNER_TEMP/data" --utts "${{ needs.plan.outputs.utts }}"
@@ -118,10 +120,12 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Verify preinstalled OpenBLAS headers (transcribe.cpp uses it for the decoder on Linux)
+      - name: Ensure OpenBLAS headers (transcribe.cpp uses it for the decoder on Linux)
         if: matrix.tool == 'transcribe-cpp'
         run: |
-          test -f /usr/include/cblas.h || pkg-config --exists openblas || { echo 'error: preinstalled OpenBLAS headers (libopenblas-dev) required on runner image' >&2; exit 1; }
+          if [ ! -f /usr/include/cblas.h ] && ! pkg-config --exists openblas 2>/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq libopenblas-dev
+          fi
 
       - name: Build ${{ matrix.tool }}
         env:
@@ -188,10 +192,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tool"
           tar -C "$RUNNER_TEMP/tool" -xzf "$RUNNER_TEMP/tool-archive/tool.tgz"
 
-      - name: Verify preinstalled OpenBLAS runtime (transcribe.cpp links it on Linux)
+      - name: Ensure OpenBLAS runtime (transcribe.cpp links it on Linux)
         if: matrix.osk == 'linux' && matrix.engine == 'transcribe-cpp'
         run: |
-          ldconfig -p | grep -q 'libopenblas\.so' || { echo 'error: preinstalled OpenBLAS runtime (libopenblas0) required on runner image' >&2; exit 1; }
+          if ! ldconfig -p | grep -q 'libopenblas\.so'; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq libopenblas0
+          fi
 
       - name: Fetch the prebuilt tool
         if: ${{ !startsWith(matrix.tool, 'build:') }}
