@@ -226,8 +226,9 @@ jobs:
           # also proves the release binary refuses Pro calls without one.
           ANYMD_PRO_TOKEN_CI: ${{ secrets.ANYMD_PRO_TOKEN_CI }}
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+          for bin in ffmpeg ffprobe; do
+            command -v "$bin" >/dev/null 2>&1 || { echo "error: preinstalled $bin required on runner image" >&2; exit 1; }
+          done
           cargo test --locked -p anymd-formats --test video_timeline -- --ignored
           python3 scripts/video_api_fixture.py
 

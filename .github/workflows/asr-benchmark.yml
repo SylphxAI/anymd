@@ -82,8 +82,9 @@ jobs:
 
       - run: pip install pyarrow
 
-      - name: ffmpeg (resamples every clip to 16 kHz mono)
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Verify preinstalled ffmpeg (resamples every clip to 16 kHz mono)
+        run: |
+          command -v ffmpeg >/dev/null 2>&1 || { echo 'error: preinstalled ffmpeg required on runner image' >&2; exit 1; }
 
       - name: Fetch the pinned sample
         run: python3 bench-asr/fetch_data.py "${{ matrix.dataset }}" "$RUNNER_TEMP/data" --utts "${{ needs.plan.outputs.utts }}"
@@ -117,9 +118,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: OpenBLAS (transcribe.cpp uses it for the decoder on Linux)
+      - name: Verify preinstalled OpenBLAS headers (transcribe.cpp uses it for the decoder on Linux)
         if: matrix.tool == 'transcribe-cpp'
-        run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+        run: |
+          test -f /usr/include/cblas.h || pkg-config --exists openblas || { echo 'error: preinstalled OpenBLAS headers (libopenblas-dev) required on runner image' >&2; exit 1; }
 
       - name: Build ${{ matrix.tool }}
         env:
@@ -186,9 +188,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tool"
           tar -C "$RUNNER_TEMP/tool" -xzf "$RUNNER_TEMP/tool-archive/tool.tgz"
 
-      - name: OpenBLAS runtime (transcribe.cpp links it on Linux)
+      - name: Verify preinstalled OpenBLAS runtime (transcribe.cpp links it on Linux)
         if: matrix.osk == 'linux' && matrix.engine == 'transcribe-cpp'
-        run: sudo apt-get update && sudo apt-get install -y libopenblas0
+        run: |
+          ldconfig -p | grep -q 'libopenblas\.so' || { echo 'error: preinstalled OpenBLAS runtime (libopenblas0) required on runner image' >&2; exit 1; }
 
       - name: Fetch the prebuilt tool
         if: ${{ !startsWith(matrix.tool, 'build:') }}
