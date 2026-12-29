@@ -35,6 +35,10 @@ permissions:
   issues: write
   pull-requests: write
 
+concurrency:
+  group: red-main
+  cancel-in-progress: false
+
 jobs:
   red-main:
     name: Red main handler
