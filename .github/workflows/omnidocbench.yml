@@ -83,13 +83,20 @@ jobs:
           name: anymd-binary
           path: anymd-bin
 
-      - name: Verify preinstalled Tesseract (English, Chinese, Japanese packs)
+      - name: Tesseract (English, Chinese, Japanese packs)
         run: |
-          command -v tesseract >/dev/null 2>&1 || { echo 'error: preinstalled tesseract required on runner image' >&2; exit 1; }
-          langs="$(tesseract --list-langs 2>/dev/null)"
-          for lang in chi_tra chi_sim jpn; do
-            printf '%s\n' "$langs" | grep -qx "$lang" || { echo "error: preinstalled tesseract language pack $lang required on runner image" >&2; exit 1; }
-          done
+          need_apt=0
+          command -v tesseract >/dev/null 2>&1 || need_apt=1
+          if [ "$need_apt" -eq 0 ]; then
+            langs="$(tesseract --list-langs 2>/dev/null || true)"
+            for lang in chi_tra chi_sim jpn; do
+              printf '%s\n' "$langs" | grep -qx "$lang" || need_apt=1
+            done
+          fi
+          if [ "$need_apt" -eq 1 ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-chi-tra tesseract-ocr-chi-sim tesseract-ocr-jpn
+          fi
           tesseract --version | head -1
           tesseract --list-langs
           chmod +x anymd-bin/anymd
@@ -203,11 +210,17 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: Verify preinstalled CDM system dependencies (LaTeX with CJK, Ghostscript, ImageMagick)
+      - name: CDM system dependencies (LaTeX with CJK, Ghostscript, ImageMagick)
         run: |
+          need_apt=0
           for bin in gs convert pdflatex kpsewhich; do
-            command -v "$bin" >/dev/null 2>&1 || { echo "error: preinstalled $bin required on runner image" >&2; exit 1; }
+            command -v "$bin" >/dev/null 2>&1 || need_apt=1
           done
+          if [ "$need_apt" -eq 1 ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ghostscript imagemagick texlive-latex-base texlive-latex-extra \
+              texlive-fonts-recommended texlive-science latex-cjk-common latex-cjk-chinese texlive-lang-chinese fonts-arphic-gkai00mp
+          fi
           # The evaluator calls `magick` (ImageMagick 7); Ubuntu ships ImageMagick 6, whose `convert` takes the same arguments.
           printf '#!/bin/sh\nexec convert "$@"\n' | sudo tee /usr/local/bin/magick >/dev/null
           sudo chmod +x /usr/local/bin/magick

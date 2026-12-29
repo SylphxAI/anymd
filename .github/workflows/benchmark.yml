@@ -116,16 +116,23 @@ jobs:
           name: anymd-binary
           path: anymd-bin
 
-      - name: Verify preinstalled system tools (poppler, tesseract with CJK, pandoc)
+      - name: System tools (poppler, tesseract with CJK, pandoc)
         if: steps.selected.outputs.run == 'true'
         run: |
+          need_apt=0
           for bin in pdftotext tesseract pandoc; do
-            command -v "$bin" >/dev/null 2>&1 || { echo "error: preinstalled $bin required on runner image" >&2; exit 1; }
+            command -v "$bin" >/dev/null 2>&1 || need_apt=1
           done
-          langs="$(tesseract --list-langs 2>/dev/null)"
-          for lang in chi_tra chi_sim jpn; do
-            printf '%s\n' "$langs" | grep -qx "$lang" || { echo "error: preinstalled tesseract language pack $lang required on runner image" >&2; exit 1; }
-          done
+          if [ "$need_apt" -eq 0 ]; then
+            langs="$(tesseract --list-langs 2>/dev/null || true)"
+            for lang in chi_tra chi_sim jpn; do
+              printf '%s\n' "$langs" | grep -qx "$lang" || need_apt=1
+            done
+          fi
+          if [ "$need_apt" -eq 1 ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-chi-tra tesseract-ocr-chi-sim tesseract-ocr-jpn pandoc
+          fi
           chmod +x anymd-bin/anymd
           echo "ANYMD_BIN=$PWD/anymd-bin/anymd" >> "$GITHUB_ENV"
 

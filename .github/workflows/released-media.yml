@@ -22,9 +22,13 @@ jobs:
     steps:
       - name: Install published Linux packages and compare with release identity
         run: |
-          command -v ffmpeg >/dev/null 2>&1 || { echo 'error: preinstalled ffmpeg required on runner image' >&2; exit 1; }
-          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf || { echo 'error: preinstalled DejaVuSans.ttf (fonts-dejavu-core) required on runner image' >&2; exit 1; }
-          command -v tesseract >/dev/null 2>&1 && tesseract --list-langs 2>/dev/null | grep -qx 'eng' || { echo 'error: preinstalled tesseract with eng traineddata required on runner image' >&2; exit 1; }
+          if ! command -v ffmpeg >/dev/null 2>&1 \
+            || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ] \
+            || ! command -v tesseract >/dev/null 2>&1 \
+            || ! tesseract --list-langs 2>/dev/null | grep -qx 'eng'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg fonts-dejavu-core tesseract-ocr tesseract-ocr-eng
+          fi
           npm install --ignore-scripts --no-audit --no-fund "@sylphx/anymd@$VERSION"
           python3 -m pip install --target wheel --only-binary=:all: "anymd==$VERSION"
           for binary in node_modules/@sylphx/anymd-linux-x64-gnu/anymd wheel/bin/anymd; do
