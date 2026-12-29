@@ -15,7 +15,10 @@ test('only anonymous landing HTML is shared across regions', async ({ request })
     expect(response.status()).toBe(200);
     expect(response.headers()['cache-control']).toBe('public, max-age=0, s-maxage=60');
     expect(response.headers()['set-cookie']).toBeUndefined();
-    expect(response.headers().vary.toLowerCase().split(/,\s*/).sort()).toEqual(['authorization', 'cookie', 'proxy-authorization', 'sec-gpc']);
+    // @sylphx/solid-web 0.7.1: shared anonymous document carries
+    // `Vary: Accept-Encoding` only; any Cookie/Authorization/Sec-GPC
+    // selector downgrades it to `private, no-store` (asserted below).
+    expect(response.headers().vary.toLowerCase().split(/,\s*/).map(v => v.trim()).sort()).toEqual(['accept-encoding']);
   }
   const html = await eu.text();
   expect(await us.text()).toBe(html);
