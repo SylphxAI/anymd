@@ -33,10 +33,10 @@ const liveOpsSalt = process.env.GROWTH_LIVEOPS_SIGNING_SALT ?? '';
 const liveOpsKey = process.env.GROWTH_LIVEOPS_SERVER_KEY ?? '';
 const assignment = {
   in_holdout: false,
-  assignments: { 'pricing.offerEmphasis': { layer_id: 'pricing-offer', kind: 'discrete_variant', arm_key: 'value_proof' } },
+  assignments: { 'pricing.offerEmphasis': { layer_id: 'pricing-offer', kind: 'discrete_variant', arm_key: 'value_proof', value: 'value_proof', payload: {} } },
 };
 let liveOpsVersion = 7;
-const liveOpsExposures: unknown[] = [];
+const liveOpsExposures: { idempotency_key: string }[] = [];
 serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SSL_CERT, key:process.env.NITRO_SSL_KEY}, async fetch(request: Request) {
   const url = new URL(request.url);
   if (url.pathname === '/health') return new Response('ok');
@@ -44,17 +44,24 @@ serve({ hostname: '127.0.0.1', port: fixturePort, tls:{cert:process.env.NITRO_SS
     if (url.pathname === '/test/liveops-reset' && request.method === 'POST') { liveOpsVersion = 7; liveOpsExposures.length = 0; return Response.json({ ok: true }); }
     if (url.pathname === '/test/liveops-version' && request.method === 'POST') { const body = await request.json() as { version?: number }; liveOpsVersion = Number(body.version ?? 7); return Response.json({ version: liveOpsVersion }); }
     if (url.pathname === '/test/liveops-exposures') return Response.json(liveOpsExposures);
-    if (url.pathname === '/v1/liveops/runtime/manifest' && request.method === 'GET' && request.headers.get('authorization') === 'Bearer ' + liveOpsKey) {
-      if (url.searchParams.has('subject_id')) {
-        const decision = { ...assignment, manifest_version: liveOpsVersion, list_price_parity_locked: true };
-        return Response.json({ ...decision, signature: signLiveOpsManifestPayload(decision, liveOpsSalt) });
+    if (request.headers.get('x-growth-server-key') === liveOpsKey) {
+      const product = { product_slug: 'anymd', manifest_version: liveOpsVersion, currency: 'USD', list_price_parity_locked: true };
+      if (url.pathname === '/v1/liveops/runtime/manifest' && request.method === 'GET' && url.searchParams.get('mode') === 'signed') {
+        const manifest = { ...product, delivery_mode: 'signed_cache', global_holdout: { workspace_id: 'workspace' },
+          layers: [{ layer_id: 'pricing-offer', knobs: [{ knob_id: 'pricing.offerEmphasis', kind: 'discrete_variant',
+            arms: [{ arm_key: 'control' }, { arm_key: 'value_proof' }] }] }] };
+        return Response.json({ manifest, signature: signLiveOpsManifestPayload(manifest, liveOpsSalt) });
       }
-      const manifest = { product_slug: 'anymd', manifest_version: liveOpsVersion, currency: 'USD', holdout_bps: 0, list_price_parity_locked: true, layers: [{ layer_id: 'pricing-offer', knobs: [{ knob_id: 'pricing.offerEmphasis', arms: [{ arm_key: 'value_proof', weight_bps: 10000 }] }] }] };
-      return Response.json({ manifest, signature: signLiveOpsManifestPayload(manifest, liveOpsSalt) });
-    }
-    if (url.pathname === '/v1/liveops/runtime/funnel-events' && request.method === 'POST' && request.headers.get('authorization') === 'Bearer ' + liveOpsKey) {
-      liveOpsExposures.push(await request.json());
-      return Response.json({ ...assignment, accepted: true });
+      if (url.pathname === '/v1/liveops/runtime/manifest' && request.method === 'POST') {
+        const decision = { ...product, ...assignment, excluded: false };
+        const signed = ['growth.liveops.subject.v1', await request.json(), decision];
+        return Response.json({ ...decision, signature: signLiveOpsManifestPayload(signed, liveOpsSalt) });
+      }
+      if (url.pathname === '/v1/liveops/runtime/funnel-events' && request.method === 'POST') {
+        const event = await request.json() as { idempotency_key: string };
+        if (!liveOpsExposures.some(e => e.idempotency_key === event.idempotency_key)) liveOpsExposures.push(event);
+        return Response.json({ ...assignment, accepted: true });
+      }
     }
   }
   if (url.pathname === '/v1/whoami' && request.method === 'GET' &&
