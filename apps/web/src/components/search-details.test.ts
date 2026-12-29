@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-// @ts-expect-error The Bun test loader is not part of the web app's Node types.
-import { mock } from 'bun:test';
-
-// Bun uses the root JSX default; these tests exercise schema nodes, not JSX.
-mock.module('react/jsx-dev-runtime', () => ({ jsxDEV() { throw new Error('Render Solid JSX with Vite'); } }));
-mock.module('@/lib/attribution-link', () => ({ CampaignLink() { throw new Error('Render Solid JSX with Vite'); } }));
-const { collectionPageSchema, faqSchema, techArticleSchema } = await import('./search-details');
+import { collectionPageSchema, faqSchema, techArticleSchema } from './search-details-schema';
 
 test('FAQPage preserves the visible answer text and omits link markup', () => {
   assert.deepEqual(faqSchema('/pricing', [
