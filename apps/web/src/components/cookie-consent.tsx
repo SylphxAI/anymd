@@ -1,7 +1,6 @@
 import { strings } from '@/lib/funnel-copy';
 import { A, useLocation } from '@solidjs/router';
 import { createContext, createEffect, createMemo, createSignal, onCleanup, onMount, Show, useContext, type ParentProps } from 'solid-js';
-import { getRequestEvent } from 'solid-js/web';
 import { ids } from '@sylphx/sdk';
 import { createSignalBrowser, detectSignalRegion, resolveEffectiveConsent, type SignalConsent } from '@sylphx/sdk/signal';
 import { analyticsPath, behavioralParameters, type BehavioralEvent, clearGoogleCookies, configureGoogleAds, isPricingPage, startGoogle, stopGoogle, track, trackBehavioral, updateGoogleConsent } from '@/lib/analytics';
@@ -64,8 +63,8 @@ export function CookieConsent(props: ParentProps) {
   const [browser, setBrowser] = createSignal<SignalBrowser>();
   const [changed, setChanged] = createSignal(0);
   const [strict, setStrict] = createSignal(false);
-  const [gpc, setGpc] = createSignal(import.meta.env.SSR &&
-    resolveEffectiveConsent({storedChoice:'granted'}, getRequestEvent()?.request.headers).analytics_storage === 'denied');
+  const [gpc, setGpc] = createSignal(false);
+  const [rejected, setRejected] = createSignal(true);
   const [manual, setManual] = createSignal(false);
   const [ads, setAds] = createSignal<ReturnType<typeof configureGoogleAds>>();
   let active: SignalConsent | undefined;
@@ -84,10 +83,8 @@ export function CookieConsent(props: ParentProps) {
 
   onMount(() => {
     stopGoogle();
-    const headerGpc = document.documentElement.dataset.signalGpc === '1';
     const {signalApiOrigin, signalPublishableKey} = document.documentElement.dataset;
     const ingest = signalPublishableKey && signalApiOrigin ? {apiKey:signalPublishableKey, baseUrl:signalApiOrigin} : undefined;
-    setGpc(resolveEffectiveConsent({storedChoice:'granted', gpc:headerGpc}).analytics_storage === 'denied');
     let disposed = false;
     let instance: SignalBrowser | undefined;
     const sync = (event: StorageEvent) => {
@@ -105,21 +102,29 @@ export function CookieConsent(props: ParentProps) {
       window.removeEventListener('pageshow', restore);
     });
     const eligible = eligibleHost();
-    void (eligible && !gpc() ? detectSignalRegion() : Promise.resolve(undefined)).then(region => {
+    void fetch('/api/analytics/config', { cache:'no-store', credentials:'same-origin', redirect:'error' }).then(async response => {
+      if (!response.ok || disposed) return;
+      const config = await response.json();
+      if (typeof config?.gpc !== 'boolean' || typeof config.rejected !== 'boolean' ||
+          !(config.region === null || (typeof config.region === 'string' && /^[A-Z]{2}$/.test(config.region)))) return;
+      const blocked = config.gpc || (navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl === true;
+      const region = config.region ?? (eligible && !blocked ? await detectSignalRegion() : undefined);
       if (disposed) return;
+      setGpc(blocked);
+      setRejected(config.rejected);
       pendingSignup = takeSignup();
       setStrict(eligible && !gpc() && resolveEffectiveConsent({region}).analytics_storage === 'denied');
       let storageUsable = true;
       try {
         migrateChoice();
-        if (rejected && !hasChoice()) localStorage.setItem(signalChoiceKey, 'denied');
+        if (config.rejected) localStorage.setItem(signalChoiceKey, 'denied');
       } catch { storageUsable = false; }
       instance = createSignalBrowser({
-        region:region ?? 'XX', autocapture:false, gpc:headerGpc || !eligible || !storageUsable,
+        region:region ?? 'XX', autocapture:false, gpc:blocked || !eligible || !storageUsable,
         storageKey:signalStorage, ingest, projectAttribution:touch => hasChoice() ? touch : {},
       });
       setBrowser(instance);
-    });
+    }).catch(() => { /* No verified privacy decision: leave measurement off. */ });
   });
 
   createEffect(() => {
@@ -216,14 +221,6 @@ export function CookieConsent(props: ParentProps) {
     trigger?.focus();
     trigger = undefined;
   }
-  // Render the same UTM-only hrefs on the server and during hydration. Once
-  // mounted, browser privacy signals and the explicit SDK choice take over.
-  const rejected = (() => {
-    try {
-      const cookies = import.meta.env.SSR ? getRequestEvent()?.request.headers.get('cookie') ?? '' : document.cookie;
-      return cookies.split(';').some(value => value.trim() === consentKey + '=reject');
-    } catch { return true; }
-  })();
   const campaignSearch = createMemo(() => {
     changed();
     if (gpc()) return '';
@@ -232,7 +229,7 @@ export function CookieConsent(props: ParentProps) {
       const consent = signal.getConsent();
       if (consent.analytics_storage !== 'granted') return '';
       if (fullAdConsent(consent)) return route.search;
-    } else if (rejected) return '';
+    } else if (rejected()) return '';
     // Anonymous navigation is URL-only. Never restore click IDs on a later grant.
     const labels = new URLSearchParams();
     for (const [key, value] of new URLSearchParams(route.search)) {

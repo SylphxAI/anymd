@@ -1,7 +1,6 @@
-import { anonymousHome } from './lib/anonymous-home';
+import { staticHome } from './lib/anonymous-home';
 import { randomBytes } from 'node:crypto';
 import { contentSecurityPolicy } from './lib/content-security-policy';
-import { resolveEffectiveConsent } from '@sylphx/sdk/signal';
 import { getRequestEvent } from 'solid-js/web';
 import { createHandler, StartServer } from '@solidjs/start/server';
 import { googleAdsConfig } from './lib/google-ads';
@@ -14,10 +13,9 @@ export default createHandler(() => <StartServer document={({ assets, children, s
   const url = process.env.ANYMD_OBS_CAPTURE_URL;
   const request = getRequestEvent()?.request;
   const locale = localeFromPath(request ? new URL(request.url).pathname : '/');
-  const gpc = resolveEffectiveConsent({storedChoice:'granted'}, request?.headers).analytics_storage === 'denied';
   const ads = googleAdsConfig(process.env.ANYMD_GOOGLE_ADS_ID, process.env.ANYMD_GOOGLE_ADS_PURCHASE_LABEL);
   const signal = signalConfig();
-  return <html lang={locale} data-signal-gpc={gpc ? '1' : undefined}
+  return <html lang={locale}
     data-signal-api-origin={signal?.baseUrl} data-signal-publishable-key={signal?.apiKey}
     data-google-ads-id={ads?.googleAdsId} data-google-ads-purchase-label={ads?.googleAdsPurchaseLabel}>
     <head>
@@ -33,7 +31,7 @@ export default createHandler(() => <StartServer document={({ assets, children, s
     <body><div id="app">{children}</div>{scripts}</body>
   </html>;
 }} />, async (event) => {
-  const share = anonymousHome(event.request);
+  const share = staticHome(event.request);
   // Resolve the lazy route before SSR: a cold Suspense boundary would emit
   // a second inline script not covered by the static hydration CSP.
   if (share) await event.routes.find(route => route.path === '/')?.component.preload();
