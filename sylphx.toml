@@ -21,6 +21,7 @@ name = "web"
 type = "web"
 port = 3000
 instance_type = "micro"
+min_instances = 0
 path_prefixes = ["/", "/api/health", "/api/auth", "/api/anymd"]
 watch_paths = ["apps/web/**", "docs/**", "crates/**", "vendor/**", "config/money-catalogue.json", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "scripts/build-wasm.sh", "scripts/render-web-money.py", "bun.lock", "package.json", "Dockerfile.web", ".dockerignore", "sylphx.toml"]
 
